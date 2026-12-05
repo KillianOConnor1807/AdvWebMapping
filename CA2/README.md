@@ -107,19 +107,27 @@ Everything runs in Docker, with separate containers for Django, PostGIS, pgAdmin
 
 ## Screenshots
 
-![alt text](image.png)
-![alt text](image-1.png)
-![alt text](image-2.png)
-![alt text](image-3.png)
-![alt text](image-4.png)
+**Public transport directions.** The quickest bus, Luas or DART journey to a gym, with each step listed. The walks to and from the stops are shown as dashed purple lines and the ride in orange.
+
+![Public transport directions to Warriors Thai Boxing](screenshots/public-transport-directions.webp)
+
+**Travel-time search and transit lines.** The search panels, with the DART and both Luas lines and their stops drawn on the map, and the legend.
+
+![Search panels with the DART and Luas lines on the map](screenshots/travel-time-search.webp)
+
+**Adding a gym (admins only).** Click the map or drag the green pin to place the gym, then fill in its details.
+
+![Adding a new gym with the green pin](screenshots/add-a-gym.webp)
 
 ## Limitations
 
 The Luas and DART lines are drawn as straight lines between the stops, so they don't follow the exact track, and a few of the stop locations are approximate because the wrong coordinates are given on google maps.
 
-The public transport route is only an estimate: it uses average speeds and waits instead of the live timetable, allows at most one change and only looks at stops within 2 km of the start and the gym. The travel time search also ignores traffic, so driving times are for empty roads, and it shows the gyms found rather than a shaded area of everywhere you could reach. The walks to and from the stops are measured along real streets and paths by the walking routing server, so a stop that looks close but is behind a motorway isn't picked. If the routing servers aren't running, the walks fall back to straight lines. The routing map is a snapshot of OpenStreetMap, so it needs to be downloaded again now and then to stay up to date. Only Dublin Bus routes are included, not Go-Ahead Ireland or other operators, and the bus routes aren't drawn on the map because there are over 200 of them.
+The public transport route is only an estimate: it uses average speeds and waits instead of the live timetable, allows at most one change and only looks at stops within 2 km of the start and the gym. The travel time search also ignores traffic, so driving times are for empty roads, and it shows the gyms found rather than a shaded area of everywhere you could reach. The walks to and from the stops are measured along real streets and paths by the walking routing server, so a stop that looks close but is behind a motorway isn't picked. If the routing servers aren't running, the walks fall back to straight lines. The routing map is a snapshot of OpenStreetMap, so it needs to be downloaded again now and then to stay up to date. Only Dublin Bus routes are included, not Go-Ahead Ireland or other operators, and the bus routes aren't drawn on the map because there are over 200 of them. Bus stops still show up on the OpenStreetMap base map when you zoom in, as below.
 
-The app only runs locally over HTTP, so the HTTPS security settings are turned off. They're ready to be switched on if it was deployed to a server with HTTPS.
+![A bus stop on the base map when zoomed in](screenshots/bus-stop-zoomed-in.png)
+
+Run locally, the app uses plain HTTP, so the HTTPS security settings are off. On the Azure server they're switched on, because Caddy serves the site over HTTPS (see Deploying to Azure).
 
 ## API Documentation
 
