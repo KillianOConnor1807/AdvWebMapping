@@ -1,0 +1,50 @@
+<!-- ------------------------------------------------------------ -->
+<!-- sign-up page -->
+<!-- ------------------------------------------------------------ -->
+<!-- used by dashboard.views.signup -->
+{% extends 'dashboard/base.html' %}
+
+<!-- the tab title -->
+{% block title %}Create an account - Dublin Muay Thai Gym Finder{% endblock %}
+
+{% block content %}
+<!-- a card in the middle of the page with the form -->
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-sm-10 col-md-7 col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h1 class="h3 mb-3">Create an account</h1>
+                    <p class="text-muted small">With an account you can rate gyms on the map.</p>
+
+                    <!-- problems that aren't about one field, e.g. the passwords don't match -->
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>
+                    {% endif %}
+
+                    <form method="post" action="{% url 'signup' %}" novalidate>
+                        {% csrf_token %}
+                        <!-- each field with its label, its errors and its help text -->
+                        {% for field in form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                            {% if field.help_text %}
+                            <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        <button type="submit" class="btn btn-primary w-100">Create account</button>
+                    </form>
+
+                    <!-- link to the log in page -->
+                    <p class="small text-center mt-3 mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

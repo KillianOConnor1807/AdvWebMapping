@@ -1,16 +1,13 @@
-"""
-ASGI config for european_mapping project.
+# ------------------------------------------------------------
+# asgi entry point
+# ------------------------------------------------------------
 
-It exposes the ASGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.2/howto/deployment/asgi/
-"""
-
+# the app object that async servers (not used, gunicorn uses wsgi) loads
 import os
 
 from django.core.asgi import get_asgi_application
 
+# use our settings file unless one is already set
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'european_mapping.settings')
 
 application = get_asgi_application()

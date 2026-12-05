@@ -1,21 +1,28 @@
-<!-- dashboard/templates/registration/login.html (used by django.contrib.auth's LoginView) -->
+<!-- ------------------------------------------------------------ -->
+<!-- log in page -->
+<!-- ------------------------------------------------------------ -->
+<!-- used by django.contrib.auth's loginview -->
 {% extends 'dashboard/base.html' %}
 
+<!-- the tab title -->
 {% block title %}Log in - Dublin Muay Thai Gym Finder{% endblock %}
 
 {% block content %}
+<!-- a card in the middle of the page with the form -->
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-sm-10 col-md-7 col-lg-5">
             <div class="card shadow-sm">
                 <div class="card-body p-4">
                     <h1 class="h3 mb-3">Log in</h1>
-                    <p class="text-muted small">Log in to add, edit or delete gyms on the map.</p>
+                    <p class="text-muted small">Log in to rate gyms. Admins can also add, edit or delete them.</p>
 
+                    <!-- shown when the username or password was wrong -->
                     {% if form.errors %}
                     <div class="alert alert-danger" role="alert">Your username and password didn't match. Please try again.</div>
                     {% endif %}
 
+                    <!-- the form posts back to django's login view, with a csrf token -->
                     <form method="post" action="{% url 'login' %}" novalidate>
                         {% csrf_token %}
                         <div class="mb-3">
@@ -28,9 +35,13 @@
                             <input type="password" name="password" id="id_password" class="form-control{% if form.errors %} is-invalid{% endif %}"
                                    autocomplete="current-password" required>
                         </div>
+                        <!-- where to go after logging in -->
                         <input type="hidden" name="next" value="{{ next|default:'' }}">
                         <button type="submit" class="btn btn-primary w-100">Log in</button>
                     </form>
+
+                    <!-- link to the sign-up page -->
+                    <p class="small text-center mt-3 mb-0">Don't have an account? <a href="{% url 'signup' %}">Create one</a></p>
                 </div>
             </div>
         </div>

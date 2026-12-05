@@ -1,24 +1,29 @@
 <!DOCTYPE html>
+<!-- ------------------------------------------------------------ -->
+<!-- offline page -->
+<!-- ------------------------------------------------------------ -->
+<!-- the service worker shows this when there's no connection and the page wasn't saved -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#06101F">
+    <meta name="theme-color" content="#0A0A0C">
     <title>Offline - Dublin Muay Thai Gym Finder</title>
-    <!-- Inline styles only: this page must work with no network, so it can't depend on a CDN -->
+    <!-- inline styles only: this page must work with no network, so it can't depend on a cdn -->
     <style>
         body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1rem;
-               background: #0A1628; color: #E6F1FF; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+               background: #111114; color: #ECECEF; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
         main { max-width: 28rem; text-align: center; }
         .icon { font-size: 3.5rem; }
         h1 { margin: .5rem 0; font-size: 1.6rem; }
-        p { color: #8FA5C6; line-height: 1.5; }
+        p { color: #A1A1AA; line-height: 1.5; }
         button { margin-top: 1rem; padding: .6rem 1.2rem; border: 0; border-radius: .4rem;
-                 background: #5BA4C4; color: #06101F; font-weight: 600; font-size: 1rem; cursor: pointer; }
-        button:focus-visible { outline: 3px solid #7DBBD6; outline-offset: 2px; }
+                 background: #E11D48; color: #FFFFFF; font-weight: 600; font-size: 1rem; cursor: pointer; }
+        button:focus-visible { outline: 3px solid #FB7185; outline-offset: 2px; }
     </style>
 </head>
 <body>
+    <!-- a message and a button to try loading the page again -->
     <main>
         <div class="icon" aria-hidden="true">📡</div>
         <h1>You're offline</h1>

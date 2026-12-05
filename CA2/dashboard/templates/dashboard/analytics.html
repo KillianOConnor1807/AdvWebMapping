@@ -1,13 +1,18 @@
-<!-- dashboard/templates/dashboard/analytics.html -->
+<!-- ------------------------------------------------------------ -->
+<!-- analytics page -->
+<!-- ------------------------------------------------------------ -->
+<!-- gym statistics worked out by dashboard.views.analytics -->
 {% extends 'dashboard/base.html' %}
 
+<!-- the tab title -->
 {% block title %}Analytics - Dublin Muay Thai Gym Finder{% endblock %}
 
+<!-- styles for the summary numbers, the bar chart and the line colour swatches -->
 {% block head_extra %}
 <style>
     .stat-tile .value { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
     .bar-track { background: #e9ecef; border-radius: .25rem; height: 1.25rem; }
-    .bar-fill { background: #5BA4C4; border-radius: .25rem; height: 100%; min-width: 2px; }
+    .bar-fill { background: #E11D48; border-radius: .25rem; height: 100%; min-width: 2px; }
     .line-swatch { display: inline-block; width: 18px; height: 5px; border-radius: 2px; vertical-align: middle; margin-right: .4rem; }
 </style>
 {% endblock %}
@@ -17,8 +22,11 @@
     <h1 class="h2">Gym Analytics</h1>
     <p class="text-muted">Statistics calculated live from the database with PostGIS spatial queries.</p>
 
-    <!-- Summary -->
-    <section aria-label="Summary" class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+    <!-- ------------------------------------------------------------ -->
+    <!-- summary -->
+    <!-- ------------------------------------------------------------ -->
+    <!-- six cards with the headline numbers -->
+    <section aria-label="Summary" class="row row-cols-2 row-cols-md-3 g-3 mb-4">
         <div class="col"><div class="card stat-tile h-100"><div class="card-body">
             <div class="value">{{ summary.total }}</div><div>gyms</div>
         </div></div></div>
@@ -35,9 +43,16 @@
         <div class="col"><div class="card stat-tile h-100"><div class="card-body">
             <div class="value">{{ summary.districts_with_gyms }} / {{ summary.districts_total }}</div><div>districts with a gym</div>
         </div></div></div>
+        <div class="col"><div class="card stat-tile h-100"><div class="card-body">
+            <div class="value">{% if summary.avg_rating %}★ {{ summary.avg_rating|floatformat:1 }}{% else %}–{% endif %}</div>
+            <div>average rating</div><small class="text-muted">from {{ summary.ratings_total }} rating{{ summary.ratings_total|pluralize }}</small>
+        </div></div></div>
     </section>
 
-    <!-- 1. Districts -->
+    <!-- ------------------------------------------------------------ -->
+    <!-- 1. districts -->
+    <!-- ------------------------------------------------------------ -->
+    <!-- a table of districts with how many gyms each has, their average price and names -->
     <section class="card shadow-sm mb-4" aria-labelledby="districts-heading">
         <div class="card-body">
             <h2 id="districts-heading" class="h4">Gyms by district</h2>
@@ -47,6 +62,7 @@
                     <caption class="visually-hidden">Gyms in each district</caption>
                     <thead><tr><th scope="col">District</th><th scope="col" class="text-end">Gyms</th><th scope="col" class="text-end">Avg €/month</th><th scope="col">Gyms</th></tr></thead>
                     <tbody>
+                    <!-- one row per district -->
                     {% for row in district_rows %}
                         <tr>
                             <th scope="row">{{ row.name }}</th>
@@ -63,12 +79,16 @@
         </div>
     </section>
 
-    <!-- 2. Transit -->
+    <!-- ------------------------------------------------------------ -->
+    <!-- 2. transit -->
+    <!-- ------------------------------------------------------------ -->
+    <!-- gyms near each luas and dart line, and the nearest stop to each gym -->
     <section class="card shadow-sm mb-4" aria-labelledby="transit-heading">
         <div class="card-body">
             <h2 id="transit-heading" class="h4">Access to public transport</h2>
             <p class="text-muted small">Buffer query: gyms within each distance of any branch of the line.</p>
             <div class="row g-4">
+                <!-- left: how many gyms are within each distance of each line -->
                 <div class="col-lg-5">
                     <div class="table-responsive">
                         <table class="table table-sm align-middle">
@@ -85,6 +105,7 @@
                         </table>
                     </div>
                 </div>
+                <!-- right: the nearest stop to each gym -->
                 <div class="col-lg-7">
                     <h3 class="h6">Nearest stop to each gym</h3>
                     <p class="text-muted small">Nearest-neighbour query using the spatial index (KNN).</p>
@@ -109,12 +130,16 @@
     </section>
 
     <div class="row g-4 mb-4">
-        <!-- 3. Distance from centre -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- 3. distance from centre -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- a bar for each distance band, with the closest and farthest gyms below -->
         <section class="col-lg-6" aria-labelledby="centre-heading">
             <div class="card shadow-sm h-100"><div class="card-body">
                 <h2 id="centre-heading" class="h4">Distance from the city centre</h2>
                 <p class="text-muted small">Distance from O'Connell Bridge to each gym.</p>
                 <ul class="list-unstyled mb-3">
+                <!-- each bar's width is its count as a percent of the biggest band -->
                 {% for b in bands %}
                     <li class="mb-2">
                         <div class="d-flex justify-content-between small"><span>{{ b.label }}</span><strong>{{ b.count }} gym{{ b.count|pluralize }}</strong></div>
@@ -131,7 +156,10 @@
             </div></div>
         </section>
 
-        <!-- 4. Price and level -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- 4. price and level -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- gyms and average price at each level, then the cheapest and dearest -->
         <section class="col-lg-6" aria-labelledby="price-heading">
             <div class="card shadow-sm h-100"><div class="card-body">
                 <h2 id="price-heading" class="h4">Price and level</h2>
@@ -150,6 +178,7 @@
                         </tbody>
                     </table>
                 </div>
+                <!-- the cheapest and dearest gyms, and how many don't list a price -->
                 <ul class="small mb-0">
                     {% if cheapest is not None %}
                     <li>Cheapest: <strong>€{{ cheapest|floatformat:0 }}</strong> – {{ cheapest_names }}</li>
@@ -160,6 +189,37 @@
             </div></div>
         </section>
     </div>
+
+    <!-- ------------------------------------------------------------ -->
+    <!-- 5. ratings -->
+    <!-- ------------------------------------------------------------ -->
+    <!-- the best rated gyms, or a message if nobody has rated yet -->
+    <section class="card shadow-sm mb-4" aria-labelledby="ratings-heading">
+        <div class="card-body">
+            <h2 id="ratings-heading" class="h4">Top rated gyms</h2>
+            <p class="text-muted small">The average of the 1 to 5 star ratings given by logged-in users.</p>
+            {% if top_rated %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <caption class="visually-hidden">Gyms with the highest average rating</caption>
+                    <thead><tr><th scope="col">Gym</th><th scope="col">District</th><th scope="col" class="text-end">Average</th><th scope="col" class="text-end">Ratings</th></tr></thead>
+                    <tbody>
+                    {% for row in top_rated %}
+                        <tr>
+                            <th scope="row" class="fw-normal">{{ row.name }}</th>
+                            <td>{{ row.district|default:"–" }}</td>
+                            <td class="text-end"><span class="text-warning" aria-hidden="true">★</span> {{ row.avg|floatformat:1 }}</td>
+                            <td class="text-end">{{ row.count }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="mb-0 text-muted">No gyms have been rated yet. Log in and use the stars in a gym's popup on the map.</p>
+            {% endif %}
+        </div>
+    </section>
 </div>
 
 {% endblock %}

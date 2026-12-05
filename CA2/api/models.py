@@ -1,3 +1,6 @@
-from django.db import models
+# ------------------------------------------------------------
+# api models
+# ------------------------------------------------------------
 
-# Create your models here.
+# the api app has no tables of its own, it serves the gyms, transit and districts models
+from django.db import models

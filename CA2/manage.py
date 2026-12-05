@@ -1,11 +1,15 @@
 #!/usr/bin/env python
-"""Django's command-line utility for administrative tasks."""
+# ------------------------------------------------------------
+# django command line
+# ------------------------------------------------------------
+
+# runs management commands, e.g. python manage.py migrate
 import os
 import sys
 
 
+# points django at our settings and runs the command typed after manage.py
 def main():
-    """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'european_mapping.settings')
     try:
         from django.core.management import execute_from_command_line
@@ -18,5 +22,6 @@ def main():
     execute_from_command_line(sys.argv)
 
 
+# only run when started directly, not when imported
 if __name__ == '__main__':
     main()

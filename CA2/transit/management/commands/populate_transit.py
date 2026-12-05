@@ -1,11 +1,20 @@
+# ------------------------------------------------------------
+# populate transit command
+# ------------------------------------------------------------
+
+# python manage.py populate_transit: adds the luas red and green lines and the dart with their stops
 from django.contrib.gis.geos import LineString, MultiLineString, Point
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from transit.models import TransitLine, TransitStop
 
+# ------------------------------------------------------------
+# luas red line stops
+# ------------------------------------------------------------
+
 # stop name -> (latitude, longitude)
-# Entries marked APPROX were not in the supplied data (or looked misplaced) and are
+# entries marked approx were not in the supplied data (or looked misplaced) and are
 # approximate positions; replace them with surveyed coordinates when available.
 RED_LINE_STOPS = {
     "Tallaght": (53.287489316848806, -6.374559263148701),
@@ -13,8 +22,8 @@ RED_LINE_STOPS = {
     "Cookstown": (53.293522912550195, -6.384090071205439),
     "Belgard": (53.30011601433961, -6.374248439320472),
     "Kingswood": (53.303894160090856, -6.365401628877355),
-    "Red Cow": (53.3168, -6.3698),  # APPROX - missing from supplied data
-    "Kylemore": (53.3265, -6.3436),  # APPROX - missing from supplied data
+    "Red Cow": (53.3168, -6.3698),  # approx - missing from supplied data
+    "Kylemore": (53.3265, -6.3436),  # approx - missing from supplied data
     "Bluebell": (53.332991915483795, -6.330817357281772),
     "Blackhorse": (53.33306745106724, -6.329198814699201),
     "Drimnagh": (53.33623672457531, -6.314361434564502),
@@ -28,7 +37,7 @@ RED_LINE_STOPS = {
     "Smithfield": (53.34811854760356, -6.277622054134091),
     "Four Courts": (53.346767031436784, -6.273511662568616),
     "Jervis": (53.34769571713321, -6.265701069915186),
-    "Abbey Street": (53.3486, -6.2583),  # APPROX - supplied point was near Connolly
+    "Abbey Street": (53.3486, -6.2583),  # approx - supplied point was near connolly
     "Busáras": (53.350142226753256, -6.251614108168036),
     "George's Dock": (53.34947617523758, -6.247622981151133),
     "Mayor Square": (53.34920078550778, -6.243449463928353),
@@ -40,6 +49,10 @@ RED_LINE_STOPS = {
     "Fortunestown": (53.28413819570357, -6.424621946681261),
     "Saggart": (53.28467794863337, -6.4376963122717425),
 }
+
+# ------------------------------------------------------------
+# luas green line stops
+# ------------------------------------------------------------
 
 GREEN_LINE_STOPS = {
     "Brides Glen": (53.242075487638786, -6.143055159839294),
@@ -79,18 +92,22 @@ GREEN_LINE_STOPS = {
     "Broombridge": (53.37213264462782, -6.2976422561691034),
 }
 
+# ------------------------------------------------------------
+# dart stations
+# ------------------------------------------------------------
+
 DART_STOPS = {
     "Bray": (53.20630298284682, -6.101152761697977),
     "Woodbrook": (53.22191178121155, -6.110894468233628),
     "Shankill": (53.23617545465145, -6.1170817682600225),
-    "Killiney": (53.2557, -6.1128),  # APPROX - missing from supplied data
+    "Killiney": (53.2557, -6.1128),  # approx - missing from supplied data
     "Dalkey": (53.2755267103896, -6.10344137406916),
     "Glenageary": (53.28094217307101, -6.123098467098592),
     "Sandycove & Glasthule": (53.2882018275142, -6.1268554541051765),
     "Dún Laoghaire": (53.29481867008718, -6.134436517413971),
     "Salthill & Monkstown": (53.29521965792343, -6.151678404426954),
     "Seapoint": (53.29914913943385, -6.165901284277454),
-    "Blackrock": (53.3026, -6.1782),  # APPROX - missing from supplied data
+    "Blackrock": (53.3026, -6.1782),  # approx - missing from supplied data
     "Booterstown": (53.310013476439245, -6.195487557283744),
     "Sydney Parade": (53.32058028299198, -6.211925085328676),
     "Sandymount": (53.32799472346815, -6.221094906631861),
@@ -102,24 +119,29 @@ DART_STOPS = {
     "Clontarf Road": (53.36294523869662, -6.226585058346439),
     "Killester": (53.37286953893368, -6.20362582594197),
     "Harmonstown": (53.37877431395983, -6.191584983307115),
-    "Raheny": (53.3815, -6.1770),  # APPROX - missing from supplied data
+    "Raheny": (53.3815, -6.1770),  # approx - missing from supplied data
     "Kilbarrack": (53.38717351056951, -6.161074714064185),
-    "Howth Junction & Donaghmede": (53.39137248750445, -6.1562787855174745),  # supplied as "Howth"
+    "Howth Junction & Donaghmede": (53.39137248750445, -6.1562787855174745),  # supplied as "howth"
     "Clongriffin": (53.40256773448898, -6.149748159411313),
     "Portmarnock": (53.41728743482986, -6.151074692715811),
-    "Malahide": (53.4509, -6.1541),  # APPROX - missing from supplied data
+    "Malahide": (53.4509, -6.1541),  # approx - missing from supplied data
     "Bayside": (53.3917984476719, -6.137707316754921),
-    "Sutton": (53.39204185148738, -6.1141358381529995),  # supplied as "Burrow" (Burrow Road)
+    "Sutton": (53.39204185148738, -6.1141358381529995),  # supplied as "burrow" (burrow road)
     "Howth": (53.38875578242482, -6.0741357524933175),
 }
 
+# ------------------------------------------------------------
+# lines
+# ------------------------------------------------------------
+
+# each line's name, mode, colour, stops and the order the stops come in along each branch
 LINES = [
     {
         "name": "Luas Red Line",
         "mode": "luas",
         "colour": "#e4002b",
         "stops": RED_LINE_STOPS,
-        # Each branch is an ordered list of stops; branches become parts of one MultiLineString
+        # each branch is an ordered list of stops; branches become parts of one multilinestring
         "branches": [
             ["Tallaght", "Hospital", "Cookstown", "Belgard", "Kingswood", "Red Cow", "Kylemore",
              "Bluebell", "Blackhorse", "Drimnagh", "Goldenbridge", "Suir Road", "Rialto", "Fatima",
@@ -134,14 +156,14 @@ LINES = [
         "colour": "#00a94f",
         "stops": GREEN_LINE_STOPS,
         "branches": [
-            # Northbound through the city centre (Dawson -> Westmoreland -> O'Connell)
+            # northbound through the city centre (dawson -> westmoreland -> o'connell)
             ["Brides Glen", "Cherrywood", "Laughanstown", "Carrickmines", "Ballyogan Wood",
              "Leopardstown Valley", "The Gallops", "Glencairn", "Central Park", "Sandyford",
              "Stillorgan", "Kilmacud", "Balally", "Dundrum", "Windy Arbour", "Milltown", "Cowper",
              "Beechwood", "Ranelagh", "Charlemont", "Harcourt", "St. Stephen's Green", "Dawson",
              "Westmoreland", "O'Connell - GPO", "O'Connell Upper", "Dominick",
              "Broadstone - University", "Grangegorman", "Phibsborough", "Cabra", "Broombridge"],
-            # Southbound half of the one-way city-centre loop
+            # southbound half of the one-way city-centre loop
             ["Dominick", "Parnell", "Marlborough", "Trinity", "St. Stephen's Green"],
         ],
     },
@@ -163,39 +185,45 @@ LINES = [
 ]
 
 
+# ------------------------------------------------------------
+# the command
+# ------------------------------------------------------------
+
+# a geodjango point from a latitude and longitude (x=lng, y=lat)
 def to_point(lat, lng):
-    return Point(lng, lat, srid=4326)  # x=lng, y=lat
+    return Point(lng, lat, srid=4326)
 
 
+# the command itself
 class Command(BaseCommand):
+    # the description shown by python manage.py help populate_transit
     help = "Populate the database with Dublin transit lines and their stops"
 
+    # --clear deletes the luas and dart lines first (bus routes are left alone)
     def add_arguments(self, parser):
         parser.add_argument("--clear", action="store_true", help="Delete existing lines first")
 
+    # all in one transaction, so a failure leaves the old lines untouched
     @transaction.atomic
     def handle(self, *args, clear=False, **options):
         if clear:
-            # DATABASE WRITE (delete): remove every Luas/DART line; their stops are deleted with them
-            deleted, _ = TransitLine.objects.all().delete()
+            deleted, _ = TransitLine.objects.exclude(mode="bus").delete()
             self.stdout.write(f"Deleted {deleted} existing lines/stops")
 
         for spec in LINES:
+            # draw each branch through its stops, and join the branches into one multilinestring
             stops = spec["stops"]
             route = MultiLineString(
                 [LineString([to_point(*stops[name]) for name in branch]) for branch in spec["branches"]],
                 srid=4326,
             )
-            # DATABASE WRITE (insert or update): one Luas or DART line, with its path stored as a
-            # MultiLineString (one LineString per branch). Matched on `name`, so re-running the command
-            # updates the line instead of creating a duplicate.
+            # add or update the line, matched by name
             line, _ = TransitLine.objects.update_or_create(
                 name=spec["name"],
                 defaults={"mode": spec["mode"], "colour": spec["colour"], "route": route},
             )
+            # add or update every stop on it
             for name, (lat, lng) in stops.items():
-                # DATABASE WRITE (insert or update): one stop per station, stored as a Point
-                # (SRID 4326). Matched on (line, name) so a station is never duplicated.
                 TransitStop.objects.update_or_create(
                     line=line, name=name, defaults={"location": to_point(lat, lng)},
                 )

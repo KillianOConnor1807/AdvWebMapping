@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# cloud server overrides
+# ------------------------------------------------------------
+
+# put on top of the main file with
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# caddy serves the site over https on ports 80 and 443 and is the only thing open to the internet
+
+services:
+  # ------------------------------------------------------------
+  # https reverse proxy
+  # ------------------------------------------------------------
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    # http, https and http/3
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    # the domain to get a certificate for
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    # the config file, plus somewhere to keep certificates
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    networks:
+      gymfinder_net:
+        ipv4_address: 172.28.0.50
+
+  # ------------------------------------------------------------
+  # changes to the main file's services
+  # ------------------------------------------------------------
+
+  web:
+    # only caddy talks to gunicorn, so port 8000 isn't published
+    ports: !reset []
+    # answer only to the real domain, over https
+    environment:
+      ALLOWED_HOSTS: ${SITE_DOMAIN}
+      CSRF_TRUSTED_ORIGINS: https://${SITE_DOMAIN}
+      USE_HTTPS: "True"
+
+  pgadmin:
+    # only reachable from the server itself, use an ssh tunnel to open it
+    ports: !override
+      - "127.0.0.1:5050:80"
+
+volumes:
+  # caddy keeps its https certificates here so it doesn't ask for new ones on every restart
+  caddy_data:
+  caddy_config:

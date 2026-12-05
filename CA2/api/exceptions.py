@@ -1,14 +1,12 @@
-"""One consistent JSON error format for the whole API.
+# ------------------------------------------------------------
+# api error format
+# ------------------------------------------------------------
 
-Every error response has this shape:
-
-    {"error": "Short, human-readable message",
-     "code": "machine_readable_code",
-     "details": {...}}          <- only when there is more to say, e.g. per-field validation errors
-
-DRF's own errors (validation, 404, permissions, throttling) are rewrapped into it, and errors DRF
-does not handle (database, geometry, unexpected bugs) become JSON instead of Django's HTML error page.
-"""
+# one consistent json error format for the whole api. every error response looks like
+#   {"error": "short, human-readable message", "code": "machine_readable_code", "details": {...}}
+# where details is only there when there's more to say, e.g. per-field validation errors.
+# drf's own errors (validation, 404, permissions, throttling) are rewrapped into it, and errors drf
+# doesn't handle (database, geometry, unexpected bugs) become json instead of django's html error page
 import logging
 
 from django.conf import settings
@@ -23,7 +21,7 @@ from rest_framework.views import set_rollback
 
 logger = logging.getLogger(__name__)
 
-# Machine-readable code for each HTTP status DRF can produce
+# machine-readable code for each http status drf can produce
 STATUS_CODES = {
     400: "bad_request",
     401: "not_authenticated",
@@ -35,9 +33,15 @@ STATUS_CODES = {
     429: "throttled",
     503: "service_unavailable",
 }
+# how many field errors are named in the one-line summary
 MAX_SUMMARY_FIELDS = 3
 
 
+# ------------------------------------------------------------
+# building the error body
+# ------------------------------------------------------------
+
+# the {"error", "code", "details"} dict
 def error_body(message, code, details=None):
     body = {"error": message, "code": code}
     if details:
@@ -45,8 +49,8 @@ def error_body(message, code, details=None):
     return body
 
 
+# flattens drf error structures (dicts, lists, errordetail) into plain strings
 def _messages(value):
-    """Flatten DRF error structures (dicts, lists, ErrorDetail) into plain strings."""
     if isinstance(value, dict):
         for item in value.values():
             yield from _messages(item)
@@ -57,8 +61,8 @@ def _messages(value):
         yield str(value)
 
 
+# one readable sentence from validation details, e.g. "lat: this parameter is required."
 def _summary(details):
-    """One readable sentence from validation details, e.g. 'lat: This parameter is required.'"""
     if not isinstance(details, dict):
         return " ".join(_messages(details))
     parts = []
@@ -70,13 +74,20 @@ def _summary(details):
     return f"{shown} (and {hidden} more)" if hidden > 0 else shown
 
 
+# an error response with the status, after undoing any unfinished database changes
 def _respond(status_code, code, message, details=None):
-    set_rollback()  # don't leave a half-finished database transaction behind
+    # don't leave a half-finished database transaction behind
+    set_rollback()
     return Response(error_body(message, code, details), status=status_code)
 
 
+# ------------------------------------------------------------
+# the exception handler
+# ------------------------------------------------------------
+
+# drf calls this for every exception raised in an api view (set in settings.rest_framework)
 def api_exception_handler(exc, context):
-    # 1. Errors DRF understands: keep its status code and headers (e.g. Retry-After), change the body
+    # 1. errors drf understands: keep its status code and headers (e.g. retry-after), change the body
     response = drf_exception_handler(exc, context)
     if response is not None:
         if isinstance(exc, exceptions.ValidationError):
@@ -87,31 +98,38 @@ def api_exception_handler(exc, context):
             response.data = error_body(str(detail), STATUS_CODES.get(response.status_code, "error"))
         return response
 
-    # 2. Errors DRF does not handle: turn them into JSON instead of an HTML error page
+    # 2. errors drf doesn't handle: turn them into json instead of an html error page
     path = getattr(context.get("request"), "path", "?")
 
+    # a model's own validation failed
     if isinstance(exc, DjangoValidationError):
         details = exc.message_dict if hasattr(exc, "error_dict") else {"non_field_errors": exc.messages}
         return _respond(400, "validation_error", _summary(details) or "Validation failed.", details)
 
+    # a shape that couldn't be read
     if isinstance(exc, (GEOSException, GDALException)):
         logger.warning("Unreadable geometry on %s: %s", path, exc)
         return _respond(400, "invalid_geometry", "The geometry sent is not valid.")
 
-    if isinstance(exc, DataError):  # the database refused a value (wrong type, too long, out of range)
+    # the database refused a value (wrong type, too long, out of range)
+    if isinstance(exc, DataError):
         logger.warning("Database rejected data on %s: %s", path, exc)
         return _respond(400, "invalid_data", "Some of the values sent were rejected. Check them and try again.")
 
-    if isinstance(exc, IntegrityError):  # e.g. a uniqueness rule
+    # e.g. a uniqueness rule
+    if isinstance(exc, IntegrityError):
         logger.warning("Integrity error on %s: %s", path, exc)
         return _respond(409, "conflict", "This conflicts with data that already exists.")
 
-    if isinstance(exc, (OperationalError, InterfaceError)):  # database down or connection lost
+    # database down or connection lost
+    if isinstance(exc, (OperationalError, InterfaceError)):
         logger.error("Database unavailable on %s", path, exc_info=exc)
         return _respond(503, "service_unavailable", "The database is temporarily unavailable. Please try again shortly.")
 
+    # while developing, let django show its full traceback page
     if settings.DEBUG:
-        return None  # while developing, let Django show its full traceback page
+        return None
 
+    # anything else is a bug: log it and give a general message
     logger.error("Unhandled error on %s", path, exc_info=exc)
     return _respond(500, "server_error", "Something went wrong on our side. The error has been logged.")

@@ -1,10 +1,28 @@
-# Production setup: `docker compose up -d --build`
-# For development (runserver, live code reload, DEBUG on) add the dev file:
+# ------------------------------------------------------------
+# docker compose setup
+# ------------------------------------------------------------
+
+# production setup: `docker compose up -d --build`
+# for development (runserver, live code reload, debug on) add the dev file:
 #   docker compose -f compose.yaml -f compose.dev.yaml up -d --build
-# Fixed project name, so containers, network and volumes keep the same names wherever the folder lives
+# fixed project name, so containers, network and volumes keep the same names wherever the folder lives
 name: european_mapping
 
+# shared settings for the three routing servers (walking, cycling and driving), see routing/entrypoint.sh
+x-routing: &routing
+  image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+  restart: unless-stopped
+  entrypoint: ["sh", "/routing/entrypoint.sh"]
+  volumes:
+    - ./data/osm:/data
+    - ./routing:/routing:ro
+
 services:
+  # ------------------------------------------------------------
+  # database
+  # ------------------------------------------------------------
+
+  # postgresql 16 with postgis 3.4
   db:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
@@ -14,16 +32,22 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgis_data:/var/lib/postgresql/data
+    # other containers wait until the database answers
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
-    # No published port: the database is only reachable from inside gymfinder_net
+    # no published port: the database is only reachable from inside gymfinder_net
     networks:
       gymfinder_net:
         ipv4_address: 172.28.0.10
 
+  # ------------------------------------------------------------
+  # pgadmin
+  # ------------------------------------------------------------
+
+  # a web page for looking at the database
   pgadmin:
     image: dpage/pgadmin4:9
     restart: unless-stopped
@@ -41,12 +65,17 @@ services:
       gymfinder_net:
         ipv4_address: 172.28.0.20
 
+  # ------------------------------------------------------------
+  # django app
+  # ------------------------------------------------------------
+
   web:
     build: .
-    # Runs gunicorn (the image's default command) with the code baked into the image
+    # runs gunicorn (the image's default command) with the code baked into the image
     restart: unless-stopped
     ports:
       - "8000:8000"
+    # settings passed into django, mostly from .env
     environment:
       DATABASE_NAME: ${POSTGRES_DB}
       DATABASE_USER: ${POSTGRES_USER}
@@ -57,9 +86,11 @@ services:
       DEBUG: "False"
       ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
       CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
-      USE_HTTPS: ${DJANGO_USE_HTTPS:-False}   # set True only when served over HTTPS
-      NTA_API_KEY: ${NTA_API_KEY:-}           # optional: live bus times
-      NTA_API_KEY_HEADER: ${NTA_API_KEY_HEADER:-x-api-key}
+      USE_HTTPS: ${DJANGO_USE_HTTPS:-False}   # set true only when served over https
+      ROUTING_FOOT_URL: http://routing-foot:5000
+      ROUTING_BIKE_URL: http://routing-bike:5000
+      ROUTING_CAR_URL: http://routing-car:5000
+    # start only once the database is ready
     depends_on:
       db:
         condition: service_healthy
@@ -67,11 +98,48 @@ services:
       gymfinder_net:
         ipv4_address: 172.28.0.30
 
+  # ------------------------------------------------------------
+  # routing servers
+  # ------------------------------------------------------------
+
+  # our own osrm routing servers; no published ports, the browser reaches them through /api/route/
+  # walking
+  routing-foot:
+    <<: *routing
+    environment:
+      PROFILE: foot
+    networks:
+      gymfinder_net:
+        ipv4_address: 172.28.0.40
+
+  # cycling
+  routing-bike:
+    <<: *routing
+    environment:
+      PROFILE: bicycle
+    networks:
+      gymfinder_net:
+        ipv4_address: 172.28.0.41
+
+  # driving
+  routing-car:
+    <<: *routing
+    environment:
+      PROFILE: car
+    networks:
+      gymfinder_net:
+        ipv4_address: 172.28.0.42
+
+# ------------------------------------------------------------
+# volumes and network
+# ------------------------------------------------------------
+
+# named volumes keep the database and pgadmin settings when containers are rebuilt
 volumes:
   postgis_data:
   pgadmin_data:
 
-# Isolated bridge network with a fixed subnet; containers reach each other by service name
+# isolated bridge network with a fixed subnet; containers reach each other by service name
 networks:
   gymfinder_net:
     driver: bridge

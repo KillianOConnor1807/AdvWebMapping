@@ -1,0 +1,4 @@
+# the dublin bus gtfs feed is downloaded separately, it is too big to commit
+data/*.zip
+# the openstreetmap extract and the routing graphs made from it
+data/osm/

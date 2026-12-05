@@ -1,0 +1,11 @@
+# ------------------------------------------------------------
+# caddy reverse proxy
+# ------------------------------------------------------------
+
+# caddy gets a free https certificate for this domain and passes every request on to gunicorn
+{$SITE_DOMAIN} {
+	# compress responses
+	encode zstd gzip
+	# send everything to the web container
+	reverse_proxy web:8000
+}

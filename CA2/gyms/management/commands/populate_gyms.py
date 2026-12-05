@@ -1,3 +1,8 @@
+# ------------------------------------------------------------
+# populate gyms command
+# ------------------------------------------------------------
+
+# python manage.py populate_gyms: adds the 12 researched dublin muay thai gyms, or updates them if they exist
 from decimal import Decimal
 
 from django.contrib.gis.geos import Point
@@ -5,9 +10,14 @@ from django.core.management.base import BaseCommand
 
 from gyms.models import Gym
 
+# saved on each gym so you can see where the details came from
 DATA_SOURCE = "Manual research, Oct 2026"
 
-# price is the monthly price in euro (None = not listed); see `classes` for other pricing
+# ------------------------------------------------------------
+# the gyms
+# ------------------------------------------------------------
+
+# price is the monthly price in euro (none = not listed); see `classes` for other pricing
 GYMS = [
     {
         "name": "Warriors Thai Boxing", "lat": 53.288464325583185, "lng": -6.153140852154523,
@@ -81,27 +91,32 @@ GYMS = [
 ]
 
 
+# ------------------------------------------------------------
+# the command
+# ------------------------------------------------------------
+
+# the command itself
 class Command(BaseCommand):
+    # the description shown by python manage.py help populate_gyms
     help = "Populate the database with Dublin Muay Thai gyms"
 
+    # --clear deletes every gym first
     def add_arguments(self, parser):
         parser.add_argument("--clear", action="store_true", help="Delete existing gyms first")
 
+    # adds or updates each gym, matched by name
     def handle(self, *args, clear=False, **options):
         if clear:
-            # DATABASE WRITE (delete): remove every gym, including any added through the website
             deleted, _ = Gym.objects.all().delete()
             self.stdout.write(f"Deleted {deleted} existing gyms")
 
         created = 0
         for gym in GYMS:
-            # DATABASE WRITE (insert or update): one gym per entry in GYMS, matched on `name` so
-            # re-running never duplicates. `location` is a Point (x = longitude, y = latitude);
-            # Gym.save() then fills in `district` automatically from that point.
             _, was_created = Gym.objects.update_or_create(
                 name=gym["name"],
                 defaults={
-                    "location": Point(gym["lng"], gym["lat"], srid=4326),  # x=lng, y=lat
+                    # x=lng, y=lat
+                    "location": Point(gym["lng"], gym["lat"], srid=4326),
                     "price_per_month": gym["price"],
                     "level": gym["level"],
                     "beginner_friendly": gym["beginner_friendly"],
@@ -112,6 +127,7 @@ class Command(BaseCommand):
                     "data_source": DATA_SOURCE,
                 },
             )
+            # true counts as 1, so this counts the new gyms
             created += was_created
 
         self.stdout.write(self.style.SUCCESS(

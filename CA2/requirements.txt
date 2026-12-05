@@ -1,14 +1,29 @@
+# ------------------------------------------------------------
+# python packages
+# ------------------------------------------------------------
+
+# the web framework
 Django>=5.0,<6.0
+# postgresql driver
 psycopg[binary]>=3.1
-django-environ>=0.11
-shapely>=2.0
-geojson>=3.0
+# production web server
 gunicorn>=23.0
+# serves the static files under gunicorn
 whitenoise>=6.7
+# the rest api, with geojson output and filters
 djangorestframework>=3.14.0
 djangorestframework-gis>=1.0.0
 django-filter>=23.0
+# lets other sites call the api while developing
 django-cors-headers>=4.3.0
+
+# ------------------------------------------------------------
+# installed but not used by the code at the moment
+# ------------------------------------------------------------
+
+django-environ>=0.11
+shapely>=2.0
+geojson>=3.0
 drf-spectacular>=0.26.0
 django-extensions>=3.2.0
 requests>=2.31.0

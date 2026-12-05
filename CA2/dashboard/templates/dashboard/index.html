@@ -1,82 +1,86 @@
-<!-- dashboard/templates/dashboard/index.html -->
+<!-- ------------------------------------------------------------ -->
+<!-- map page -->
+<!-- ------------------------------------------------------------ -->
+<!-- the main page: the map, the search and directions controls, and the admin gym editor -->
 {% extends 'dashboard/base.html' %}
 
+<!-- the tab title -->
 {% block title %}Find a Gym - Dublin Muay Thai Gym Finder{% endblock %}
 
+<!-- styles just for this page -->
 {% block head_extra %}
 <style>
+    /* ------------------------------------------------------------ */
+    /* map and results */
+    /* ------------------------------------------------------------ */
+
+    /* the map fills most of the screen height, and the results list scrolls */
     #map { height: 70vh; min-height: 420px; border-radius: .5rem; }
     .results-list { max-height: 320px; overflow-y: auto; }
     #map path.leaflet-interactive:focus { outline: none; }  /* no focus box around clicked shapes */
 
-    /* Map legend (Leaflet control, bottom-left) */
+    /* ------------------------------------------------------------ */
+    /* map legend */
+    /* ------------------------------------------------------------ */
+
+    /* map legend (leaflet control, bottom-left) */
     .map-legend { background: #fff; border-radius: .375rem; box-shadow: 0 1px 5px rgba(0,0,0,.4); font-size: .8rem; max-width: 220px; }
     .map-legend-toggle { background: none; border: 0; width: 100%; padding: .35rem .6rem; font-weight: 600; text-align: left; display: flex; justify-content: space-between; gap: .5rem; }
-    .map-legend-toggle:focus-visible { outline: 2px solid #5BA4C4; outline-offset: -2px; }
+    .map-legend-toggle:focus-visible { outline: 2px solid #F43F5E; outline-offset: -2px; }
     .map-legend-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+    /* the list of symbols, one per row */
     .map-legend ul { list-style: none; margin: 0; padding: 0 .6rem .45rem; }
     .map-legend li { display: flex; align-items: center; gap: .45rem; margin-top: .25rem; }
     .map-legend .sw { flex: 0 0 22px; display: inline-flex; justify-content: center; align-items: center; }
+    /* the little coloured symbols for each kind of thing on the map */
     .sw-line { width: 22px; height: 5px; border-radius: 2px; }
-    .sw-stop { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid #94A3B8; }
-    .sw-bus { width: 9px; height: 9px; border-radius: 50%; background: #38bdf8; border: 2px solid #0369a1; }
-    .sw-origin { width: 12px; height: 12px; border-radius: 50%; background: #dc3545; }
-    .sw-radius { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #F59E0B; background: rgba(245,158,11,.15); }
+    .sw-stop { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid #A1A1AA; }
+    .sw-origin { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid #E11D48; }
+    .sw-radius { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #3B82F6; background: rgba(59,130,246,.15); }
     .sw-district { width: 18px; height: 13px; border: 1px solid #1a3a6b; background: rgba(78,121,167,.25); }
+    .sw-route { width: 22px; height: 5px; border-radius: 2px; background: #A855F7; }
 
-    /* Pin for the gym being added or edited: the default marker tinted green */
+    /* ------------------------------------------------------------ */
+    /* star ratings */
+    /* ------------------------------------------------------------ */
+
+    /* star ratings in popups */
+    .gym-rating .stars { color: #FBBF24; letter-spacing: 1px; }
+    .star-btn { background: none; border: 0; padding: 0 1px; font-size: 1.15rem; line-height: 1; color: #A1A1AA; cursor: pointer; }
+    .star-btn.on { color: #FBBF24; }
+    .star-btn:hover { color: #FCD34D; }
+    .star-btn:focus-visible { outline: 2px solid #F43F5E; outline-offset: 1px; border-radius: 2px; }
+
+    /* ------------------------------------------------------------ */
+    /* gym editor */
+    /* ------------------------------------------------------------ */
+
+    /* pin for the gym being added or edited: the default marker tinted green */
     .edit-pin { filter: hue-rotate(250deg) saturate(1.6); }
-
-    /* ---------- Phones and small tablets (below Bootstrap's md, 768px) ---------- */
-    #sheet-toggle { display: none; }
-    @media (max-width: 767.98px) {
-        /* Shorter map, so there is page left below it to scroll with (a finger on the map pans the map) */
-        #map { height: 52vh; height: 52dvh; min-height: 300px; }
-
-        /* Controls in the order a phone user needs them; Bootstrap's grid column becomes a flex column */
-        .col-lg-4 { display: flex; flex-direction: column; }
-        .col-lg-4 > #editor-card { order: 0; }
-        .col-lg-4 > section[aria-labelledby="nearby-heading"] { order: 1; }
-        .col-lg-4 > section[aria-labelledby="search-heading"] { order: 2; }
-        .col-lg-4 > section[aria-labelledby="transit-heading"] { order: 3; }
-        .col-lg-4 > section[aria-labelledby="manage-heading"] { order: 4; }
-
-        /* Typing in a field smaller than 16px makes iOS zoom the whole page */
-        .form-control, .form-select { font-size: 16px; }
-
-        /* Results become a bottom sheet over the page, so they are visible without scrolling away from the map */
-        #results-card { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1020; margin: 0 !important;
-                        max-height: 38vh; max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain;
-                        border-radius: 1rem 1rem 0 0; border-width: 2px 0 0; box-shadow: 0 -6px 18px rgba(0,0,0,.45) !important;
-                        padding-bottom: env(safe-area-inset-bottom); }
-        #results-card .results-list { max-height: none; }
-        #sheet-toggle { display: inline-block; }
-        #results-card.sheet-collapsed #results { display: none; }
-        /* Room under the page content so the sheet never hides the last card */
-        body.sheet-open .main-content { padding-bottom: 42vh; padding-bottom: 42dvh; }
-        body.sheet-open.sheet-collapsed .main-content { padding-bottom: 6rem; }
-    }
-
-    /* Landscape phones: the map fills the screen height */
-    @media (max-width: 991.98px) and (orientation: landscape) and (max-height: 500px) {
-        #map { height: calc(100vh - 80px); height: calc(100dvh - 80px); min-height: 220px; }
-    }
 </style>
 {% endblock %}
 
 {% block content %}
+<!-- two columns on wide screens: controls on the left, map on the right -->
 <div class="container-fluid mt-3">
     <div class="row g-3">
 
-        <!-- Controls (below the map on small screens) -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- controls -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- controls (below the map on small screens) -->
         <div class="col-lg-4 order-2 order-lg-1">
-            {% if user.is_authenticated %}
-            <!-- Add / edit form; the location comes from the draggable pin on the map -->
+            {% if user.is_staff %}
+            <!-- ------------------------------------------------------------ -->
+            <!-- gym editor -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- add / edit form, admins only; the location comes from the draggable pin on the map -->
             <section id="editor-card" class="card shadow-sm mb-3 border-success" aria-labelledby="editor-heading" hidden>
                 <div class="card-body">
                     <h2 id="editor-heading" class="h5">Add a gym</h2>
                     <p class="small mb-1" id="editor-location"></p>
                     <p class="small text-danger mb-2" id="location-error" hidden></p>
+                    <!-- each field has a box under it for the api's error message -->
                     <form id="gym-form" novalidate>
                         {% csrf_token %}
                         <div id="form-error" class="alert alert-danger py-2 small" role="alert" hidden></div>
@@ -142,24 +146,37 @@
             </section>
             {% endif %}
 
-            <!-- Results of whichever search ran last; first card so it sits right under the map on phones -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- results -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- results of whichever search ran last; first card so it sits right under the map on phones -->
             <section id="results-card" class="card shadow-sm mb-3 border-primary" aria-labelledby="results-heading" hidden>
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <h2 id="results-heading" class="h5 mb-0">Results</h2>
-                        <span class="d-flex gap-2">
-                            <button type="button" id="sheet-toggle" class="btn btn-sm btn-outline-secondary"
-                                    aria-expanded="true" aria-controls="results">Hide</button>
-                            <button type="button" id="clear-btn" class="btn btn-sm btn-outline-secondary">Clear</button>
-                        </span>
+                        <button type="button" id="clear-btn" class="btn btn-sm btn-outline-secondary">Clear</button>
                     </div>
                     <p id="status" class="small mt-2 mb-2"></p>
+                    <!-- shown while a route is on the map: switch how you travel -->
+                    <div id="route-panel" class="mb-2" hidden>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Travel mode">
+                            <button type="button" class="btn btn-primary" data-route-mode="foot" aria-pressed="true">Walk</button>
+                            <button type="button" class="btn btn-outline-secondary" data-route-mode="bike" aria-pressed="false">Cycle</button>
+                            <button type="button" class="btn btn-outline-secondary" data-route-mode="car" aria-pressed="false">Drive</button>
+                            <button type="button" class="btn btn-outline-secondary" data-route-mode="transit" aria-pressed="false">Public transport</button>
+                        </div>
+                    </div>
+                    <!-- the list of gyms found, or the steps of a route -->
                     <ol id="results" class="list-group list-group-numbered results-list" aria-labelledby="results-heading"></ol>
                 </div>
             </section>
-            <!-- Always-present live region so screen readers hear every status change -->
+            <!-- always-present live region so screen readers hear every status change -->
             <p id="sr-status" class="visually-hidden" role="status" aria-live="polite"></p>
 
+            <!-- ------------------------------------------------------------ -->
+            <!-- search by name and district -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- typing a name or picking a district filters every search -->
             <section class="card shadow-sm mb-3" aria-labelledby="search-heading">
                 <div class="card-body">
                     <h2 id="search-heading" class="h5">Search gyms</h2>
@@ -174,26 +191,64 @@
                 </div>
             </section>
 
+            {% if user.is_staff %}
+            <!-- ------------------------------------------------------------ -->
+            <!-- manage gyms -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- only admins can add, edit or delete gyms, so only they see this card -->
             <section class="card shadow-sm mb-3" aria-labelledby="manage-heading">
                 <div class="card-body">
                     <h2 id="manage-heading" class="h5">Manage gyms</h2>
-                    {% if user.is_authenticated %}
                     <p class="text-muted small mb-2">Add a gym by clicking the map, or use Edit / Delete in a gym's popup.</p>
                     <button type="button" id="add-btn" class="btn btn-success" aria-pressed="false">Add a gym</button>
                     <p id="add-hint" class="small text-success fw-semibold mt-2 mb-0" hidden>Click the map where the gym is.</p>
-                    {% else %}
-                    <p class="text-muted small mb-0"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to add, edit or delete gyms.</p>
-                    {% endif %}
                 </div>
             </section>
+            {% endif %}
 
+            <!-- ------------------------------------------------------------ -->
+            <!-- find gyms near me -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- a radius slider and a button to use the device's location -->
             <section class="card shadow-sm mb-3" aria-labelledby="nearby-heading">
                 <div class="card-body">
                     <h2 id="nearby-heading" class="h5">Find gyms near me</h2>
                     <p class="text-muted small">Click anywhere on the map, or use your location.</p>
 
-                    <label for="radius" class="form-label">Search radius: <span id="radius-label">5</span> km</label>
-                    <input type="range" class="form-range" id="radius" min="1" max="30" value="5">
+                    <!-- search by straight-line distance, or by real travel time along roads and paths -->
+                    <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Search by">
+                        <button type="button" class="btn btn-primary" data-search-by="distance" aria-pressed="true">Distance</button>
+                        <button type="button" class="btn btn-outline-secondary" data-search-by="time" aria-pressed="false">Travel time</button>
+                    </div>
+
+                    <!-- distance: a radius slider -->
+                    <div id="distance-fields">
+                        <label for="radius" class="form-label">Search radius: <span id="radius-label">5</span> km</label>
+                        <input type="range" class="form-range" id="radius" min="1" max="30" value="5">
+                    </div>
+
+                    <!-- travel time: how you're getting there, and how long you're willing to spend -->
+                    <div id="time-fields" class="row g-2" hidden>
+                        <div class="col-7">
+                            <label for="travel-mode" class="form-label">How</label>
+                            <select id="travel-mode" class="form-select">
+                                <!-- walk also takes the bus, luas or dart when that's quicker -->
+                                <option value="foot">Walk</option>
+                                <option value="bike">Cycle</option>
+                                <option value="car">Drive</option>
+                            </select>
+                        </div>
+                        <div class="col-5">
+                            <label for="travel-minutes" class="form-label">Within</label>
+                            <select id="travel-minutes" class="form-select">
+                                <option value="5">5 min</option>
+                                <option value="10">10 min</option>
+                                <option value="15" selected>15 min</option>
+                                <option value="20">20 min</option>
+                                <option value="30">30 min</option>
+                            </select>
+                        </div>
+                    </div>
 
                     <div class="d-grid gap-2 d-sm-flex mt-2">
                         <button type="button" id="locate-btn" class="btn btn-primary">Use my location</button>
@@ -202,6 +257,10 @@
                 </div>
             </section>
 
+            <!-- ------------------------------------------------------------ -->
+            <!-- gyms near public transport -->
+            <!-- ------------------------------------------------------------ -->
+            <!-- pick a luas or dart line and a distance -->
             <section class="card shadow-sm mb-3" aria-labelledby="transit-heading">
                 <div class="card-body">
                     <h2 id="transit-heading" class="h5">Gyms near public transport</h2>
@@ -225,23 +284,12 @@
                     <button type="button" id="line-btn" class="btn btn-primary mt-2">Find gyms near line</button>
                 </div>
             </section>
-
-            <section class="card shadow-sm mb-3" aria-labelledby="bus-heading">
-                <div class="card-body">
-                    <h2 id="bus-heading" class="h5">Bus routes</h2>
-                    <p class="text-muted small">Type a route number or pick one to see its path and stops. Click a stop for the next buses.</p>
-                    <label for="bus-route-input" class="form-label">Route</label>
-                    <div class="input-group">
-                        <input id="bus-route-input" class="form-control" list="bus-route-list" placeholder="e.g. 46A"
-                               autocomplete="off" autocapitalize="characters" spellcheck="false">
-                        <button type="button" id="bus-route-clear" class="btn btn-outline-secondary">Clear</button>
-                    </div>
-                    <datalist id="bus-route-list"></datalist>
-                </div>
-            </section>
         </div>
 
-        <!-- Map (first on small screens) -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- map -->
+        <!-- ------------------------------------------------------------ -->
+        <!-- map (first on small screens) -->
         <div class="col-lg-8 order-1 order-lg-2">
             <div id="map" role="application" aria-label="Map of Muay Thai gyms in Dublin"></div>
         </div>
@@ -249,47 +297,50 @@
 </div>
 {% endblock %}
 
+<!-- the page's javascript -->
 {% block scripts %}
 <script>
+// wrapped in a function that runs straight away so its variables don't leak into the page
 (function () {
+    // ------------------------------------------------------------
+    // map setup
+    // ------------------------------------------------------------
+
+    // start centred on dublin
     const DUBLIN = [53.3498, -6.2603];
     const map = L.map('map').setView(DUBLIN, 11);
 
-    // MAP DISPLAY: the base map. OpenStreetMap tiles (images), drawn by Leaflet, with the required credit.
+    // openstreetmap tiles as the background map
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         referrerPolicy: 'strict-origin-when-cross-origin',
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
-    // District polygons get their own pane below the default overlays so lines and markers stay clickable
+    // district polygons get their own pane below the default overlays so lines and markers stay clickable
     map.createPane('districts');
     map.getPane('districts').style.zIndex = 350;
 
-    // MAP DISPLAY: one Leaflet layer group per kind of data, so each can be cleared, redrawn or
-    // switched on and off in the layer control without touching the others.
-    //   gymLayer: gym pins | transitLayer: Luas/DART lines | stopLayer: Luas/DART stops
-    //   districtLayer: district polygons | districtHighlight: outline of the selected district
-    //   busStopLayer: bus stops | connectionLayer: the 'get there by transit' route
-    //   busRouteLayer: the bus route picked in the sidebar, with all of its stops
+    // one layer group per kind of thing, so each can be cleared or switched on and off
     const gymLayer = L.layerGroup().addTo(map);
     const transitLayer = L.layerGroup().addTo(map);
     const stopLayer = L.layerGroup().addTo(map);
     const districtLayer = L.layerGroup();               // off by default; toggle in the layer control
     const districtHighlight = L.layerGroup().addTo(map);
-    const busStopLayer = L.layerGroup().addTo(map);     // filled from the API only when zoomed in
-    const connectionLayer = L.layerGroup().addTo(map);  // the 'get there by transit' route
-    const busRouteLayer = L.layerGroup().addTo(map);    // the bus route chosen in the Bus routes box
-    // MAP DISPLAY: the layer switcher (top right) that toggles the groups above
+    const routeLayer = L.layerGroup().addTo(map);       // directions to a gym
+    // the layer switcher in the top right
     L.control.layers(null, {
-        'Gyms': gymLayer, 'Transit lines': transitLayer, 'Luas / DART stops': stopLayer,
-        'Bus stops (zoom in)': busStopLayer, 'Districts': districtLayer
+        'Gyms': gymLayer, 'Transit lines': transitLayer, 'Transit stops': stopLayer, 'Districts': districtLayer
     }).addTo(map);
 
-    // Legend: open on wider screens, collapsed to a button on phones so it doesn't cover the map
+    // ------------------------------------------------------------
+    // legend
+    // ------------------------------------------------------------
+
+    // legend: open on wider screens, collapsed to a button on phones so it doesn't cover the map
     const PIN_SVG = '<svg width="12" height="18" viewBox="0 0 12 18" aria-hidden="true"><path d="M6 0C2.7 0 0 2.6 0 5.9 0 10.3 6 18 6 18s6-7.7 6-12.1C12 2.6 9.3 0 6 0z" fill="#2a81cb"/><circle cx="6" cy="6" r="2.3" fill="#fff"/></svg>';
-    // MAP DISPLAY: the colour key (bottom left) for lines, stops and bus stops
     const legend = L.control({ position: 'bottomleft' });
+    // builds the legend's html when leaflet adds it to the map
     legend.onAdd = function () {
         const div = L.DomUtil.create('div', 'map-legend');
         const open = window.matchMedia('(min-width: 768px)').matches;
@@ -299,14 +350,15 @@
             '<ul id="legend-items"' + (open ? '' : ' hidden') + '>' +
                 '<li><span class="sw">' + PIN_SVG + '</span>Gym</li>' +
                 '<li id="legend-lines-anchor" hidden></li>' +
-                '<li><span class="sw"><span class="sw-stop"></span></span>Luas / DART stop</li>' +
-                '<li><span class="sw"><span class="sw-bus"></span></span>Bus stop (zoom in)</li>' +
+                '<li><span class="sw"><span class="sw-stop"></span></span>Transit stop</li>' +
                 '<li><span class="sw"><span class="sw-origin"></span></span>Your chosen location</li>' +
                 '<li><span class="sw"><span class="sw-radius"></span></span>Search radius</li>' +
+                '<li><span class="sw"><span class="sw-route"></span></span>Route</li>' +
                 '<li id="legend-district" hidden><span class="sw"><span class="sw-district"></span></span>District</li>' +
             '</ul>';
         L.DomEvent.disableClickPropagation(div);        // clicks here must not run "find near me"
         L.DomEvent.disableScrollPropagation(div);
+        // the heading button opens and closes the list
         const btn = div.querySelector('button');
         const items = div.querySelector('ul');
         btn.addEventListener('click', () => {
@@ -318,7 +370,7 @@
     };
     legend.addTo(map);
 
-    // One row per transit line, inserted after the "Gym" row once the lines have loaded
+    // one row per transit line, inserted after the "gym" row once the lines have loaded
     function addLegendLines(features) {
         const anchor = document.getElementById('legend-lines-anchor');
         features.forEach(f => {
@@ -334,18 +386,27 @@
         });
     }
 
-    // The District row only makes sense while the Districts layer is switched on
+    // the district row only makes sense while the districts layer is switched on
     map.on('overlayadd overlayremove', e => {
         if (e.layer === districtLayer) document.getElementById('legend-district').hidden = e.type === 'overlayremove';
     });
 
-    const markers = new Map();          // gym id -> Leaflet marker
-    const gymFeatures = new Map();      // gym id -> GeoJSON feature (used to fill the edit form)
-    const distances = new Map();        // gym id -> metres from the chosen point or line
-    const lines = new Map();            // line id -> { feature, layer }
-    const districts = new Map();        // district code -> GeoJSON feature
-    let originMarker = null, radiusCircle = null, origin = null, activeLine = null;
+    // ------------------------------------------------------------
+    // page state
+    // ------------------------------------------------------------
 
+    // what's on the map and what the user has picked
+    const markers = new Map();          // gym id -> leaflet marker
+    const gymFeatures = new Map();      // gym id -> geojson feature (used to fill the edit form)
+    const distances = new Map();        // gym id -> metres from the chosen point or line
+    const travelTimes = new Map();      // gym id -> e.g. "12 min walk (1.1 km)" after a travel time search
+    const lines = new Map();            // line id -> { feature, layer }
+    const districts = new Map();        // district code -> geojson feature
+    let originMarker = null, radiusCircle = null, origin = null, activeLine = null;
+    let routeTarget = null, routeMode = 'foot';     // gym id the route goes to, and how you travel
+    let searchBy = 'distance';                      // what "find gyms near me" searches by: distance or time
+
+    // the page elements the script reads and changes
     const nameInput = document.getElementById('name-search');
     const radiusInput = document.getElementById('radius');
     const radiusLabel = document.getElementById('radius-label');
@@ -358,15 +419,20 @@
     const resultsCard = document.getElementById('results-card');
     const resultsHeading = document.getElementById('results-heading');
     const srStatus = document.getElementById('sr-status');
-    const smallScreen = window.matchMedia('(max-width: 991.98px)');      // below Bootstrap's lg breakpoint
+    const smallScreen = window.matchMedia('(max-width: 991.98px)');      // below bootstrap's lg breakpoint
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    // Editing controls only exist in the page when someone is logged in
+    // the gym editor is only in the page for admins; anyone logged in can rate
     const gymForm = document.getElementById('gym-form');
     const CAN_MANAGE = !!gymForm;
+    const LOGGED_IN = {{ user.is_authenticated|yesno:"true,false" }};
     let addMode = false, editPin = null, editingId = null;
 
-    // Name and district filters apply to every search (list, near me, near line)
+    // ------------------------------------------------------------
+    // small helpers
+    // ------------------------------------------------------------
+
+    // name and district filters apply to every search (list, near me, near line)
     function filterParams(extra) {
         const params = new URLSearchParams(extra || {});
         const q = nameInput.value.trim();
@@ -375,25 +441,29 @@
         return params;
     }
 
+    // makes text safe to put inside html, so a gym name can't inject code
     function esc(value) {
         const d = document.createElement('div');
         d.textContent = value == null ? '' : String(value);
         return d.innerHTML;
     }
 
+    // metres as "850 m" or "2.4 km"
     function fmtDistance(m) {
         return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m';
     }
 
-    // The Results card is shown whenever there is a message or a list to show
+    // the results card is shown whenever there is a message or a list to show
     function updateResultsCard() {
         resultsCard.hidden = !(statusEl.textContent || resultsEl.children.length);
     }
 
+    // the results card's heading
     function setResultsTitle(title) {
         resultsHeading.textContent = title;
     }
 
+    // the message under the results heading, in red for errors, also read out by screen readers
     function setStatus(msg, isError) {
         statusEl.textContent = msg;
         statusEl.className = 'small mt-2 mb-2 ' + (isError ? 'text-danger' : 'text-muted');
@@ -402,50 +472,77 @@
         updateResultsCard();
     }
 
-    // On phones the controls are below the results, so bring the results into view after a search
-    // On phones the results card is a bottom sheet (see the CSS above): show or hide the list part of it
-    const sheetMode = window.matchMedia('(max-width: 767.98px)');
-    const sheetToggle = document.getElementById('sheet-toggle');
-
-    function setSheetCollapsed(collapsed) {
-        resultsCard.classList.toggle('sheet-collapsed', collapsed);
-        document.body.classList.toggle('sheet-collapsed', collapsed);
-        sheetToggle.setAttribute('aria-expanded', String(!collapsed));
-        sheetToggle.textContent = collapsed ? 'Show' : 'Hide';
-    }
-    function syncSheet() {
-        document.body.classList.toggle('sheet-open', sheetMode.matches && !resultsCard.hidden);
-    }
-    sheetToggle.addEventListener('click', () => setSheetCollapsed(!resultsCard.classList.contains('sheet-collapsed')));
-    new MutationObserver(syncSheet).observe(resultsCard, { attributes: true, attributeFilter: ['hidden'] });
-    sheetMode.addEventListener('change', syncSheet);
-    syncSheet();
-
+    // on phones the controls are below the results, so bring the results into view after a search
     function revealResults() {
-        if (sheetMode.matches) {                 // the sheet is fixed to the screen: just make sure it is open
-            if (!resultsCard.hidden) setSheetCollapsed(false);
-            return;
-        }
         if (smallScreen.matches && !resultsCard.hidden) {
             resultsCard.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
         }
     }
 
-    function popupHtml(id, p) {
-        let html = '<strong>' + esc(p.name) + '</strong>';
-        if (distances.has(id)) html += '<br>' + fmtDistance(distances.get(id)) + ' away';
-        if (p.address) html += '<br>' + esc(p.address);
-        if (p.website) html += '<br><a href="' + esc(p.website) + '" target="_blank" rel="noopener noreferrer">Website</a>';
-        html += '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" data-gym-action="directions" data-id="' + id + '">Directions</button></div>';
-        if (CAN_MANAGE && p.can_edit) {     // the API decides who may edit (owner or staff)
-            html += '<div class="mt-2 d-flex gap-2">' +
-                '<button type="button" class="btn btn-sm btn-outline-primary" data-gym-action="edit" data-id="' + id + '">Edit</button>' +
-                '<button type="button" class="btn btn-sm btn-outline-danger" data-gym-action="delete" data-id="' + id + '">Delete</button>' +
-                '</div>';
+    // ------------------------------------------------------------
+    // gym popups
+    // ------------------------------------------------------------
+
+    // the average stars for everyone, and your own star buttons when you're logged in
+    function ratingHtml(id, p) {
+        let html = '<div class="gym-rating mt-1">';
+        if (p.rating_count) {
+            const rounded = Math.round(p.avg_rating);
+            let stars = '';
+            for (let i = 1; i <= 5; i++) {
+                stars += i <= rounded ? '★' : '☆';
+            }
+            html += '<span class="stars" aria-hidden="true">' + stars + '</span> ' +
+                '<span class="visually-hidden">Average rating </span>' + p.avg_rating.toFixed(1) +
+                ' (' + p.rating_count + (p.rating_count === 1 ? ' rating' : ' ratings') + ')';
+        } else {
+            html += '<span class="text-muted">No ratings yet</span>';
+        }
+        html += '</div>';
+
+        if (LOGGED_IN) {
+            html += '<div class="mt-1"><span class="small">Your rating: </span>';
+            for (let i = 1; i <= 5; i++) {
+                const on = p.my_rating !== null && i <= p.my_rating;
+                html += '<button type="button" class="star-btn' + (on ? ' on' : '') + '" data-rate="' + i +
+                    '" data-id="' + id + '" aria-label="Rate ' + i + ' out of 5" aria-pressed="' +
+                    (p.my_rating === i) + '">' + (on ? '★' : '☆') + '</button>';
+            }
+            if (p.my_rating !== null) {
+                html += ' <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-unrate="' +
+                    id + '">Remove</button>';
+            }
+            html += '</div>';
+        } else {
+            html += '<div class="small mt-1"><a href="{% url "login" %}?next={{ request.path|urlencode }}">Log in</a> to rate this gym</div>';
         }
         return html;
     }
 
+    // a gym's popup: name, distance, address, website, rating and buttons
+    function popupHtml(id, p) {
+        let html = '<strong>' + esc(p.name) + '</strong>';
+        // how far away, or how long it takes to get there after a travel time search
+        if (travelTimes.has(id)) html += '<br>' + esc(travelTimes.get(id));
+        else if (distances.has(id)) html += '<br>' + fmtDistance(distances.get(id)) + ' away';
+        if (p.address) html += '<br>' + esc(p.address);
+        if (p.website) html += '<br><a href="' + esc(p.website) + '" target="_blank" rel="noopener noreferrer">Website</a>';
+        html += ratingHtml(id, p);
+        html += '<div class="mt-2 d-flex gap-2">' +
+            '<button type="button" class="btn btn-sm btn-primary" data-gym-directions="' + id + '">Directions</button>';
+        if (CAN_MANAGE && p.can_edit) {     // the api decides who may edit (admins only)
+            html += '<button type="button" class="btn btn-sm btn-outline-primary" data-gym-action="edit" data-id="' + id + '">Edit</button>' +
+                '<button type="button" class="btn btn-sm btn-outline-danger" data-gym-action="delete" data-id="' + id + '">Delete</button>';
+        }
+        html += '</div>';
+        return html;
+    }
+
+    // ------------------------------------------------------------
+    // gyms on the map
+    // ------------------------------------------------------------
+
+    // draws a marker for every gym, with its popup built when it's opened
     function renderGyms(features) {
         gymLayer.clearLayers();
         markers.clear();
@@ -454,7 +551,6 @@
             const id = f.id ?? f.properties.id;
             gymFeatures.set(id, f);
             const [lng, lat] = f.geometry.coordinates;
-            // MAP DISPLAY: one pin per gym, from the /api/gyms/ GeoJSON Point; clicking opens its popup
             const marker = L.marker([lat, lng], { title: f.properties.name, alt: f.properties.name })
                 .bindPopup(() => popupHtml(id, f.properties));
             marker.addTo(gymLayer);
@@ -463,11 +559,15 @@
         countEl.textContent = features.length + (features.length === 1 ? ' gym' : ' gyms') + ' shown';
     }
 
-    // Parse an API response safely. On failure, throw an Error carrying the API's own message
-    // ({"error": ...}) or a generic one, so no raw "HTTP 500" or JSON parse error reaches the user.
+    // ------------------------------------------------------------
+    // talking to the api
+    // ------------------------------------------------------------
+
+    // parse an api response safely. on failure, throw an error carrying the api's own message
+    // ({"error": ...}) or a generic one, so no raw "http 500" or json parse error reaches the user.
     async function readJson(res) {
         let body = null;
-        try { body = await res.json(); } catch (e) { /* not JSON (e.g. a proxy error page) */ }
+        try { body = await res.json(); } catch (e) { /* not json (e.g. a proxy error page) */ }
         if (res.ok) {
             if (body === null) throw new Error('The server sent an unreadable response.');
             return body;
@@ -483,13 +583,14 @@
         throw err;
     }
 
+    // loads the gyms that match the name and district filters
     async function loadGyms() {
         try {
             const res = await fetch('/api/gyms/?' + filterParams().toString());
             const data = await readJson(res);
             renderGyms(data.features);
 
-            // With a district picked and no other search active, list that district's gyms
+            // with a district picked and no other search active, list that district's gyms
             const d = districts.get(districtSelect.value);
             if (d && !origin && activeLine === null) {
                 setResultsTitle('Gyms in ' + d.properties.name);
@@ -503,13 +604,25 @@
         }
     }
 
-    // Fill the results list with gyms (already sorted nearest first by the API)
+    // ------------------------------------------------------------
+    // results list
+    // ------------------------------------------------------------
+
+    // fill the results list with gyms (already sorted nearest first by the api)
     function renderResults(features) {
         distances.clear();
+        travelTimes.clear();
         resultsEl.innerHTML = '';
         features.forEach(f => {
             const id = f.id ?? f.properties.id;
             distances.set(id, f.properties.distance_m);
+            // after a travel time search, remember the time and distance for the popup
+            if (f.properties.travel_by === 'transit') {
+                travelTimes.set(id, fmtMinutes(f.properties.travel_seconds) + ' by public transport');
+            } else if (f.properties.travel_seconds != null) {
+                travelTimes.set(id, fmtMinutes(f.properties.travel_seconds) + ' ' + MODE_WORDS[travelModeSelect.value] +
+                    ' (' + fmtDistance(f.properties.travel_metres) + ')');
+            }
 
             const li = document.createElement('li');
             li.className = 'list-group-item d-flex justify-content-between align-items-start';
@@ -517,12 +630,24 @@
             btn.type = 'button';
             btn.className = 'btn btn-link p-0 text-start ms-2 me-auto';   // keep the name beside its number
             btn.textContent = f.properties.name;
+            // clicking a name zooms to the gym and opens its popup
             btn.addEventListener('click', () => {
                 const m = markers.get(id);
                 if (m) { map.setView(m.getLatLng(), 15); m.openPopup(); }
             });
             li.append(btn);
-            if (f.properties.distance_m != null) {     // district listings have no distance
+            // the badge shows the travel time, or the distance for other searches
+            if (f.properties.travel_seconds != null) {
+                const badge = document.createElement('span');
+                badge.className = 'badge text-bg-secondary ms-2';
+                badge.textContent = fmtMinutes(f.properties.travel_seconds);
+                // a bus symbol when public transport is the quickest way there
+                if (f.properties.travel_by === 'transit') {
+                    badge.textContent += ' 🚌';
+                    badge.title = 'By public transport';
+                }
+                li.append(badge);
+            } else if (f.properties.distance_m != null) {     // district listings have no distance
                 const badge = document.createElement('span');
                 badge.className = 'badge text-bg-secondary ms-2';
                 badge.textContent = fmtDistance(f.properties.distance_m);
@@ -533,6 +658,11 @@
         updateResultsCard();
     }
 
+    // ------------------------------------------------------------
+    // transit lines and stops
+    // ------------------------------------------------------------
+
+    // makes one line thicker and fades the others (null puts them all back)
     function highlightLine(id) {
         lines.forEach(({ feature, layer }, lineId) => {
             layer.setStyle({ weight: lineId === id ? 8 : 5, opacity: id === null || lineId === id ? 0.9 : 0.4 });
@@ -540,17 +670,20 @@
         activeLine = id;
     }
 
+    // removes the chosen point, the radius circle, any route and the results
     function clearOrigin() {
         if (originMarker) map.removeLayer(originMarker);
         if (radiusCircle) map.removeLayer(radiusCircle);
         originMarker = radiusCircle = origin = null;
-        connectionLayer.clearLayers();
+        clearRoute();
         highlightLine(null);
         distances.clear();
+        travelTimes.clear();
         resultsEl.innerHTML = '';
         updateResultsCard();
     }
 
+    // loads the luas and dart lines and stops, draws them and fills the line dropdown
     async function loadTransit() {
         try {
             const [linesRes, stopsRes] = await Promise.all([
@@ -558,9 +691,9 @@
             ]);
             const [lineData, stopData] = await Promise.all([readJson(linesRes), readJson(stopsRes)]);
 
+            // each line in its own colour; clicking it finds gyms near it
             lineData.features.forEach(f => {
                 const id = f.id ?? f.properties.id;
-                // MAP DISPLAY: each Luas/DART line, drawn as a coloured line from its MultiLineString; hover shows the name
                 const layer = L.geoJSON(f, { style: { color: f.properties.colour, weight: 5, opacity: 0.9 } })
                     .bindTooltip(esc(f.properties.name), { sticky: true })
                     .on('click', e => {
@@ -580,10 +713,10 @@
 
             addLegendLines(lineData.features);
 
+            // each stop as a white dot ringed in its line's colour
             const colours = new Map(lineData.features.map(f => [f.id ?? f.properties.id, f.properties.colour]));
             stopData.features.forEach(f => {
                 const [lng, lat] = f.geometry.coordinates;
-                // MAP DISPLAY: each Luas/DART stop as a small ring in its line's colour; hover shows name and line
                 L.circleMarker([lat, lng], {
                     radius: 4, color: colours.get(f.properties.line) || '#333', weight: 2,
                     fillColor: '#fff', fillOpacity: 1
@@ -596,7 +729,11 @@
         }
     }
 
-    // Safe to call again after a gym changes: rebuilds the dropdown (and its gym counts) and polygons
+    // ------------------------------------------------------------
+    // districts
+    // ------------------------------------------------------------
+
+    // safe to call again after a gym changes: rebuilds the dropdown (and its gym counts) and polygons
     async function loadDistricts() {
         try {
             const res = await fetch('/api/districts/');
@@ -605,7 +742,7 @@
             const selected = districtSelect.value;
             districts.clear();
             districtLayer.clearLayers();
-            districtSelect.length = 1;                       // keep only "All districts"
+            districtSelect.length = 1;                       // keep only "all districts"
 
             data.features.forEach(f => {
                 const p = f.properties;
@@ -616,7 +753,6 @@
                 opt.textContent = p.name + ' (' + p.gym_count + ')';
                 districtSelect.appendChild(opt);
 
-                // MAP DISPLAY: each Dublin district polygon, shaded darker when it has gyms; hover shows the gym count
                 L.geoJSON(f, {
                     pane: 'districts',
                     style: { color: '#1a3a6b', weight: 1, fillColor: '#4e79a7', fillOpacity: p.gym_count ? 0.18 : 0.05 }
@@ -635,6 +771,7 @@
         }
     }
 
+    // outlines a district, zooms to it and lists its gyms
     function selectDistrict(code) {
         districtSelect.value = code;
         clearOrigin();
@@ -642,16 +779,20 @@
         districtHighlight.clearLayers();
         const f = districts.get(code);
         if (f) {
-            // MAP DISPLAY: a thick amber outline around the selected district, then zoom the map to fit it
             const outline = L.geoJSON(f, {
                 pane: 'districts', interactive: false,
-                style: { color: '#F59E0B', weight: 3, fillOpacity: 0.12 }
+                style: { color: '#F43F5E', weight: 3, fillOpacity: 0.12 }
             }).addTo(districtHighlight);
             map.fitBounds(outline.getBounds());
         }
         return loadGyms();
     }
 
+    // ------------------------------------------------------------
+    // searches
+    // ------------------------------------------------------------
+
+    // gyms within the chosen distance of a line, nearest first
     async function findNearLine(id) {
         const entry = lines.get(Number(id));
         if (!entry) return;
@@ -676,19 +817,26 @@
         }
     }
 
-    async function findNearby(lat, lng) {
-        highlightLine(null);
-        connectionLayer.clearLayers();
+    // the dot that searches and directions start from
+    function setOrigin(lat, lng) {
         origin = { lat, lng };
+        if (originMarker) map.removeLayer(originMarker);
+        // white dot with a crimson ring, so it doesn't get mixed up with the luas red line
+        originMarker = L.circleMarker([lat, lng], { radius: 8, color: '#E11D48', weight: 3, fillColor: '#FFFFFF', fillOpacity: 1 })
+            .addTo(map).bindTooltip('Your chosen location');
+    }
+
+    // gyms within the radius of a point, nearest first, with the radius drawn as a circle
+    async function findNearby(lat, lng) {
+        // travel time searches are handled by findReachable
+        if (searchBy === 'time') return findReachable(lat, lng);
+        highlightLine(null);
+        clearRoute();
+        setOrigin(lat, lng);
         const km = radiusInput.value;
 
-        if (originMarker) map.removeLayer(originMarker);
         if (radiusCircle) map.removeLayer(radiusCircle);
-        // MAP DISPLAY: a red dot where the user clicked or located themselves, plus an amber circle
-        // showing the search radius (the area the 'gyms nearby' query covers)
-        originMarker = L.circleMarker([lat, lng], { radius: 8, color: '#dc3545', fillOpacity: 0.9 })
-            .addTo(map).bindTooltip('Your chosen location');
-        radiusCircle = L.circle([lat, lng], { radius: km * 1000, color: '#F59E0B', weight: 2, fillOpacity: 0.08 }).addTo(map);
+        radiusCircle = L.circle([lat, lng], { radius: km * 1000, color: '#3B82F6', weight: 2, fillOpacity: 0.08 }).addTo(map);
         map.fitBounds(radiusCircle.getBounds());
 
         const params = filterParams({ lat, lng, distance: km, limit: 10 });
@@ -707,353 +855,206 @@
         }
     }
 
-    // ----- Getting to a gym by public transport -----
-    let connectionRequest = 0;   // lets a newer click cancel an older, slower one
+    // gyms you can get to within the chosen time by walking, cycling or driving along real roads and paths,
+    // measured by our own routing servers, quickest first
+    async function findReachable(lat, lng) {
+        highlightLine(null);
+        clearRoute();
+        setOrigin(lat, lng);
+        if (radiusCircle) { map.removeLayer(radiusCircle); radiusCircle = null; }
 
-    function describe(option) {
-        const mode = { bus: 'Bus', luas: 'Luas', dart: 'DART' }[option.mode] || option.mode;
-        return mode + ' ' + option.route + ': walk ' + fmtDistance(option.board.walk_m) + ' to ' + option.board.name +
-            (option.board.code ? ' (stop ' + option.board.code + ')' : '') + ', ride to ' + option.alight.name +
-            ', then walk ' + fmtDistance(option.alight.walk_m) + '.';
+        const mode = travelModeSelect.value;
+        const minutes = travelMinutesSelect.value;
+        // e.g. "15 min on foot or by public transport" or "a 15 min cycle"
+        let words = 'a ' + minutes + ' min ' + MODE_WORDS[mode];
+        if (mode === 'foot') words = minutes + ' min on foot or by public transport';
+        setResultsTitle('Gyms within ' + words);
+        // public transport takes a few seconds to work out for every gym
+        setStatus(mode === 'foot' ? 'Working out walking and public transport times...' : 'Working out travel times...');
+
+        const params = filterParams({ lat, lng, mode, minutes });
+        try {
+            const res = await fetch('/api/gyms/reachable/?' + params.toString());
+            const data = await readJson(res);
+            renderResults(data.features);
+
+            // zoom to show the chosen point and every gym found
+            const bounds = L.latLngBounds([[lat, lng]]);
+            for (let i = 0; i < data.features.length; i++) {
+                const c = data.features[i].geometry.coordinates;
+                bounds.extend([c[1], c[0]]);
+            }
+            if (data.features.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+            else map.setView([lat, lng], Math.max(map.getZoom(), 13));
+
+            setStatus(data.features.length
+                ? data.features.length + ' gym(s) within ' + words + ', quickest first.'
+                : 'No gyms within ' + words + '. Try a longer time or another way of getting there.');
+        } catch (err) {
+            setStatus(err.message, true);
+        }
     }
 
-    // Draw one option: dashed walking legs, the boarding and alighting stops, and the route itself
-    async function drawOption(data, option) {
-        const request = ++connectionRequest;
-        connectionLayer.clearLayers();
-        const from = [data.origin.lat, data.origin.lng], to = [data.gym.lat, data.gym.lng];
-        const board = [option.board.lat, option.board.lng], alight = [option.alight.lat, option.alight.lng];
-        const walk = { color: '#F59E0B', weight: 4, dashArray: '6 8', opacity: 0.95 };
-        const stopStyle = { radius: 8, color: '#0d6efd', weight: 3, fillColor: '#fff', fillOpacity: 1 };
+    // ------------------------------------------------------------
+    // directions
+    // ------------------------------------------------------------
 
-        // MAP DISPLAY: the transit connection. Dashed amber lines are the walks (you to the boarding
-        // stop, and the alighting stop to the gym); blue rings mark where to board and get off.
-        // The walks start as straight dashed lines, shown instantly. Then the real footpath routes
-        // (from /api/route/) replace them so they follow the streets; if routing fails the straight lines stay.
-        const walks = L.layerGroup().addTo(connectionLayer);
-        const legs = [[from, board], [alight, to]];
-        legs.forEach(leg => L.polyline(leg, walk).addTo(walks));
-        Promise.all(legs.map(async ([a, b]) => {
-            try {
-                const params = new URLSearchParams({ from_lat: a[0], from_lng: a[1], to_lat: b[0], to_lng: b[1], mode: 'foot' });
-                return (await readJson(await fetch('/api/route/?' + params.toString()))).geometry;
-            } catch (err) { return null; }
-        })).then(geometries => {
-            if (request !== connectionRequest) return;           // a newer click replaced this journey
-            walks.clearLayers();
-            geometries.forEach((geometry, i) => {
-                // MAP DISPLAY: each walking leg, drawn along the real streets and footpaths
-                if (geometry) L.geoJSON(geometry, { style: walk, interactive: false }).addTo(walks);
-                else L.polyline(legs[i], walk).addTo(walks);
-            });
-        });
-        L.circleMarker(board, stopStyle).bindTooltip('Board: ' + option.board.name).addTo(connectionLayer);
-        L.circleMarker(alight, stopStyle).bindTooltip('Get off: ' + option.alight.name).addTo(connectionLayer);
-        map.fitBounds(L.latLngBounds([from, to, board, alight]).pad(0.25));
+    // our own routing servers (one per travel mode), reached through the api
+    const MODE_WORDS = { foot: 'walk', bike: 'cycle', car: 'drive' };
+    const routePanel = document.getElementById('route-panel');
 
-        if (option.route_pk) {
-            try {
-                const route = await readJson(await fetch('/api/transit/bus-routes/' + option.route_pk + '/'));
-                if (request === connectionRequest) {
-                    // MAP DISPLAY: the bus route's own line (fetched from /api/transit/bus-routes/<id>/), drawn under the stops
-                    L.geoJSON(route, { style: { color: '#0d6efd', weight: 5, opacity: 0.75 }, interactive: false })
-                        .addTo(connectionLayer).bringToBack();
+    // seconds as "12 min" or "1 h 5 min"
+    function fmtMinutes(seconds) {
+        const minutes = Math.max(1, Math.round(seconds / 60));
+        if (minutes < 60) return minutes + ' min';
+        return Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
+    }
+
+    // removes the route and hides the travel mode buttons
+    function clearRoute() {
+        routeLayer.clearLayers();
+        routeTarget = null;
+        routePanel.hidden = true;
+    }
+
+    // directions need a starting point, so ask for one if there isn't one yet
+    function withOrigin(next) {
+        if (origin) { next(); return; }
+        if (!navigator.geolocation) {
+            setResultsTitle('Choose a starting point');
+            setStatus('Click the map to choose where you are starting from.', true);
+            return;
+        }
+        setResultsTitle('Finding your location');
+        setStatus('Finding your location...');
+        navigator.geolocation.getCurrentPosition(
+            pos => { setOrigin(pos.coords.latitude, pos.coords.longitude); next(); },
+            () => {
+                setResultsTitle('Choose a starting point');
+                setStatus('Click the map to choose where you are starting from, then try again.', true);
+            },
+            { timeout: 10000 }
+        );
+    }
+
+    // highlights the travel mode button that's in use
+    function showModeButtons() {
+        const buttons = routePanel.querySelectorAll('[data-route-mode]');
+        for (let i = 0; i < buttons.length; i++) {
+            const on = buttons[i].dataset.routeMode === routeMode;
+            buttons[i].className = 'btn ' + (on ? 'btn-primary' : 'btn-outline-secondary');
+            buttons[i].setAttribute('aria-pressed', String(on));
+        }
+    }
+
+    // public transport: our own api works out walk -> ride -> (change once) -> walk along real streets,
+    // and the map shows each part
+    async function showTransitRoute(id, title) {
+        try {
+            const res = await fetch('/api/gyms/' + id + '/transit_route/?lat=' + origin.lat + '&lng=' + origin.lng);
+            const data = await readJson(res);
+            if (routeTarget !== id || routeMode !== 'transit') return;
+            if (!data.available) {
+                setStatus('No bus, Luas or DART stop is within 2 km of both ends. Walking takes about ' + data.walk_only_min + ' min.', true);
+                return;
+            }
+
+            // draw each leg (walks dashed purple, rides in the line's colour) and write a step for it
+            const all = L.featureGroup().addTo(routeLayer);
+            const steps = [];
+            for (let i = 0; i < data.legs.length; i++) {
+                const leg = data.legs[i];
+                let style = { color: '#A855F7', weight: 4, opacity: 0.9, dashArray: '6 8' };
+                if (leg.type === 'ride') style = { color: leg.colour, weight: 7, opacity: 0.95 };
+                L.geoJSON(leg.geometry, { interactive: false, style: style }).addTo(all);
+                const minutes = Math.max(1, Math.round(leg.minutes));
+                if (leg.type === 'ride') {
+                    const stopWord = leg.stops === 1 ? ' stop' : ' stops';
+                    steps.push('Wait about ' + Math.max(1, Math.round(leg.wait_minutes)) + ' min, then take the ' +
+                        leg.line + ' for ' + leg.stops + stopWord + ' (' + minutes + ' min) to ' + leg.to);
+                } else if (i === 0) {
+                    steps.push('Walk ' + minutes + ' min (' + fmtDistance(leg.metres) + ') to ' + leg.to);
+                } else if (i < data.legs.length - 1) {
+                    steps.push('Get off at ' + leg.from + ' and walk ' + minutes + ' min (' +
+                        fmtDistance(leg.metres) + ') to ' + leg.to + ' to change');
+                } else {
+                    steps.push('Get off at ' + leg.from + ' and walk ' + minutes + ' min (' +
+                        fmtDistance(leg.metres) + ') to the gym');
                 }
-            } catch (err) { /* the stops and walking legs are still shown */ }
-        } else {
-            // MAP DISPLAY: for Luas/DART (no stored route line per trip) a straight line between the two stops
-            L.polyline([board, alight], { color: option.colour || '#0d6efd', weight: 6, opacity: 0.8 }).addTo(connectionLayer);
-        }
-    }
-
-    function addNote(text) {
-        const li = document.createElement('li');
-        li.className = 'list-group-item small text-muted';
-        li.textContent = text;
-        resultsEl.appendChild(li);
-    }
-
-    async function showConnection(id) {
-        const gym = gymFeatures.get(id);
-        if (!origin) {
-            setStatus('Set your location first: click the map or press "Use my location", then try again.', true);
-            setResultsTitle('Get there by public transport');
-            revealResults();
-            return;
-        }
-        setResultsTitle('Getting to ' + (gym ? gym.properties.name : 'the gym'));
-        setStatus('Finding the best stops...');
-        revealResults();
-        try {
-            // FINDING THE ROUTE (public transport): ask the server for bus/Luas/DART options from the
-            // user's position to this gym, allowing up to 2 km of walking to each stop (see api/connections.py)
-            const params = new URLSearchParams({ lat: origin.lat, lng: origin.lng, max_walk: 2000 });
-            const data = await readJson(await fetch('/api/gyms/' + id + '/connection/?' + params.toString()));
-
-            distances.clear();
-            resultsEl.innerHTML = '';
-            setResultsTitle('Getting to ' + data.gym.name);
-            setStatus('');
-
-            data.options.forEach((option, index) => {
+            }
+            // list the steps in the results card
+            for (let i = 0; i < steps.length; i++) {
                 const li = document.createElement('li');
-                li.className = 'list-group-item';
-                const head = document.createElement('div');
-                head.className = 'd-flex justify-content-between align-items-center gap-2';
-                const badge = document.createElement('span');
-                badge.className = 'badge ' + (option.colour ? '' : 'text-bg-primary');
-                if (option.colour) badge.style.background = option.colour;
-                badge.textContent = option.route + (option.next_departure ? ' (' + waitText(option.next_departure) + ')' : '');
-                if (option.next_departure) badge.title = (option.next_departure.live ? 'Live: ' : 'Scheduled: ') + option.next_departure.time;
-                const show = document.createElement('button');
-                show.type = 'button';
-                show.className = 'btn btn-sm btn-outline-secondary';
-                show.textContent = 'Show on map';
-                show.addEventListener('click', () => drawOption(data, option));
-                head.append(badge, show);
-                const steps = document.createElement('div');
-                steps.className = 'small mt-1';
-                steps.textContent = describe(option);
-                li.append(head, steps);
+                li.className = 'list-group-item small';
+                li.textContent = steps[i];
                 resultsEl.appendChild(li);
-                if (index === 0) drawOption(data, option);       // show the least-walking option straight away
-            });
-
-            if (!data.options.length) {
-                connectionLayer.clearLayers();
-                addNote('No single bus, Luas or DART route connects stops within ' + fmtDistance(data.max_walk_m) +
-                    ' of both you and this gym. Nearest stops are listed below.');
-                data.nearest_stops_to_you.forEach(s => addNote('Near you: ' + s.name + (s.code ? ' (' + s.code + ')' : '') + ', ' + fmtDistance(s.walk_m)));
-                data.nearest_stops_to_gym.forEach(s => addNote('Near the gym: ' + s.name + (s.code ? ' (' + s.code + ')' : '') + ', ' + fmtDistance(s.walk_m)));
             }
-
-            const link = document.createElement('li');
-            link.className = 'list-group-item';
-            const a = document.createElement('a');
-            a.href = data.directions_url;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.textContent = 'Walking directions (OpenStreetMap)';
-            link.appendChild(a);
-            resultsEl.appendChild(link);
-            updateResultsCard();
-            revealResults();
+            map.fitBounds(all.getBounds(), { padding: [30, 30] });
+            // the total time, and whether walking would be quicker
+            let msg = 'About ' + data.total_min + ' min by public transport (an estimate';
+            if (!data.real_walks) msg += ', some walks shown as straight lines';
+            msg += ').';
+            if (data.walking_is_quicker) msg += ' Walking all the way is quicker: about ' + data.walk_only_min + ' min.';
+            setStatus(msg);
         } catch (err) {
-            setStatus(err.message, true);
+            setStatus(err.message || 'Could not work out a public transport route.', true);
         }
     }
 
-    // ----- Directions: the road route from the user's position to a gym -----
-    const MODES = { foot: 'Walk', bike: 'Cycle', car: 'Drive' };
+    // directions to a gym from the chosen point, by the selected travel mode
+    async function showRoute(id) {
+        const f = gymFeatures.get(id);
+        if (!f) return;
+        const lng = f.geometry.coordinates[0];
+        const lat = f.geometry.coordinates[1];
+        const title = 'Directions to ' + f.properties.name;
 
-    async function showDirections(id, mode = 'foot') {
-        const gym = gymFeatures.get(id);
-        const name = gym ? gym.properties.name : 'the gym';
-        setResultsTitle('Directions to ' + name);
-        revealResults();
-        if (!origin) {
-            setStatus('Set your location first: click the map or press "Use my location", then press Directions again.', true);
+        routeTarget = id;
+        routeLayer.clearLayers();
+        resultsEl.innerHTML = '';
+        setResultsTitle(title);
+        routePanel.hidden = false;
+        showModeButtons();
+        setStatus('Finding a route...');
+        if (routeMode === 'transit') {
+            await showTransitRoute(id, title);
+            revealResults();
             return;
         }
-        const request = ++connectionRequest;
-        setStatus('Finding the route...');
+
+        // walking, cycling or driving: one route from our routing server
+        const url = '/api/route/' + routeMode + '/?from_lat=' + origin.lat + '&from_lng=' + origin.lng +
+            '&to_lat=' + lat + '&to_lng=' + lng;
         try {
-            // FINDING THE ROUTE (road): ask the server for the walking, cycling or driving route to this
-            // gym (see api/directions.py)
-            const params = new URLSearchParams({ lat: origin.lat, lng: origin.lng, mode });
-            const data = await readJson(await fetch('/api/gyms/' + id + '/directions/?' + params.toString()));
-            if (request !== connectionRequest) return;           // a newer click replaced this one
-
-            // MAP DISPLAY: the road route to the gym (GeoJSON LineString from the routing service),
-            // drawn as a white outline under a blue line so it stands out on any map colour
-            connectionLayer.clearLayers();
-            L.geoJSON(data.geometry, { style: { color: '#fff', weight: 9, opacity: 0.9 }, interactive: false }).addTo(connectionLayer);
-            const line = L.geoJSON(data.geometry, { style: { color: '#0d6efd', weight: 5, opacity: 0.95 }, interactive: false }).addTo(connectionLayer);
-            map.fitBounds(line.getBounds().pad(0.2));
-
-            distances.clear();
-            resultsEl.innerHTML = '';
-            setStatus(MODES[mode] + ': ' + fmtDistance(data.distance_m) + ', about ' + data.duration_min + ' min.');
-
-            const modes = document.createElement('li');
-            modes.className = 'list-group-item d-flex gap-2 flex-wrap';
-            Object.entries(MODES).forEach(([key, label]) => {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'btn btn-sm ' + (key === mode ? 'btn-primary' : 'btn-outline-primary');
-                b.textContent = label;
-                b.addEventListener('click', () => showDirections(id, key));
-                modes.appendChild(b);
-            });
-            const transit = document.createElement('button');
-            transit.type = 'button';
-            transit.className = 'btn btn-sm btn-outline-secondary';
-            transit.textContent = 'Public transport';
-            transit.addEventListener('click', () => showConnection(id));
-            modes.appendChild(transit);
-            resultsEl.appendChild(modes);
-            updateResultsCard();
-            revealResults();
+            const route = await readJson(await fetch(url));
+            if (routeTarget !== id) return;      // another route was asked for while this one loaded
+            const line = L.geoJSON(route.geometry, { interactive: false, style: { color: '#A855F7', weight: 5, opacity: 0.9 } })
+                .addTo(routeLayer);
+            map.fitBounds(line.getBounds(), { padding: [30, 30] });
+            setStatus(fmtDistance(route.metres) + ', about ' + fmtMinutes(route.seconds) +
+                ' to ' + MODE_WORDS[routeMode] + '.');
         } catch (err) {
-            setStatus(err.message, true);
+            setStatus(err.message || 'Could not get a route right now. Please try again shortly.', true);
+            setResultsTitle(title);
         }
+        revealResults();
     }
 
-    // ----- Bus times: "12 minutes", and the popup on a bus stop -----
-    function waitText(d) {
-        if (d.minutes <= 0) return 'due';
-        if (d.minutes < 120) return d.minutes + (d.minutes === 1 ? ' minute' : ' minutes');
-        return 'at ' + d.time + (d.next_day ? ' tomorrow' : '');
-    }
+    // ------------------------------------------------------------
+    // adding, editing and deleting gyms
+    // ------------------------------------------------------------
 
-    // FINDING THE NEXT BUSES: ask the server for the next departures at this stop (scheduled, or
-    // live where the NTA feed is on) when its popup opens (see transit/departures.py)
-    async function fillDepartures(popup, id) {
-        const box = popup.getElement() && popup.getElement().querySelector('.bus-times');
-        if (!box) return;
-        try {
-            const data = await readJson(await fetch('/api/transit/bus-stops/' + id + '/departures/?limit=6'));
-            box.textContent = '';
-            if (!data.departures.length) {
-                box.textContent = 'No buses scheduled soon.';
-            } else {
-                data.departures.forEach(d => {
-                    const row = document.createElement('div');
-                    const route = document.createElement('strong');
-                    route.textContent = d.route;
-                    row.append(route, ' ' + (d.headsign ? d.headsign + ' ' : '') + '(' + waitText(d) + ')' + (d.live ? ' live' : ''));
-                    box.appendChild(row);
-                });
-                const note = document.createElement('div');
-                note.className = 'text-muted';
-                note.textContent = data.live_enabled ? 'Live times where available.' : 'Scheduled times.';
-                box.appendChild(note);
-            }
-            popup.update();
-        } catch (err) {
-            box.textContent = 'Times are not available right now.';
-        }
-    }
-
-    function bindBusStop(marker, feature) {
-        const p = feature.properties, id = feature.id ?? p.id;
-        marker.bindPopup('<strong>' + esc(p.name) + '</strong>' + (p.code ? ' (stop ' + esc(p.code) + ')' : '') +
-            '<br>Routes: ' + (p.routes.length ? esc(p.routes.join(', ')) : 'none listed') +
-            '<div class="bus-times small mt-2" aria-live="polite">Loading times...</div>');
-        marker.on('popupopen', e => fillDepartures(e.popup, id));
-    }
-
-    // ----- Bus route picker -----
-    const busRouteInput = document.getElementById('bus-route-input');
-    const busRoutes = new Map();      // "46A" -> {id, short_name, long_name, stop_count}
-    let busRouteRequest = 0;
-
-    async function loadBusRouteList() {
-        try {
-            const routes = await readJson(await fetch('/api/transit/bus-routes/'));
-            routes.sort((a, b) => a.short_name.localeCompare(b.short_name, undefined, { numeric: true }));
-            const list = document.getElementById('bus-route-list');
-            routes.forEach(r => {
-                busRoutes.set(r.short_name.toUpperCase(), r);
-                const option = document.createElement('option');
-                option.value = r.short_name;
-                option.label = r.long_name;
-                list.appendChild(option);
-            });
-        } catch (err) { /* the picker just stays empty; the rest of the app still works */ }
-    }
-
-    function clearBusRoute() {
-        busRouteRequest++;
-        busRouteLayer.clearLayers();
-        busRouteInput.value = '';
-    }
-
-    async function showBusRoute(route) {
-        const request = ++busRouteRequest;
-        setStatus('Loading route ' + route.short_name + '...');
-        try {
-            const [detail, stops] = await Promise.all([
-                readJson(await fetch('/api/transit/bus-routes/' + route.id + '/')),
-                readJson(await fetch('/api/transit/bus-routes/' + route.id + '/stops/')),
-            ]);
-            if (request !== busRouteRequest) return;               // the user picked something else meanwhile
-            busRouteLayer.clearLayers();
-            // MAP DISPLAY: the chosen bus route, one line per direction (its MultiLineString from the database)
-            const line = L.geoJSON(detail, { style: { color: '#0369a1', weight: 5, opacity: 0.85 }, interactive: false })
-                .addTo(busRouteLayer);
-            // MAP DISPLAY: every stop on that route as a blue dot, with the same next-buses popup as other bus stops
-            stops.features.forEach(f => {
-                const [lng, lat] = f.geometry.coordinates;
-                const marker = L.circleMarker([lat, lng], { radius: 5, color: '#0369a1', weight: 2, fillColor: '#38bdf8', fillOpacity: 0.95 })
-                    .addTo(busRouteLayer);
-                bindBusStop(marker, f);
-            });
-            map.fitBounds(line.getBounds().pad(0.1));
-            setStatus('Route ' + route.short_name + ' (' + route.long_name + '): ' + stops.features.length + ' stops.');
-        } catch (err) {
-            setStatus(err.message, true);
-        }
-    }
-
-    busRouteInput.addEventListener('change', () => {
-        const route = busRoutes.get(busRouteInput.value.trim().toUpperCase());
-        if (route) { busRouteInput.value = route.short_name; showBusRoute(route); }
-        else if (busRouteInput.value.trim()) setStatus('No bus route "' + busRouteInput.value.trim() + '". Try a number like 46A.', true);
-    });
-    document.getElementById('bus-route-clear').addEventListener('click', () => { clearBusRoute(); setStatus(''); });
-    loadBusRouteList();
-
-    // Bus stops: ~4,300 of them, so ask only for the ones in view, and only when zoomed in
-    const BUS_STOP_MIN_ZOOM = 15;
-    let busStopTimer;
-
-    async function loadBusStops() {
-        if (!map.hasLayer(busStopLayer)) return;
-        if (map.getZoom() < BUS_STOP_MIN_ZOOM) { busStopLayer.clearLayers(); return; }
-        const b = map.getBounds();
-        const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
-        try {
-            const data = await readJson(await fetch('/api/transit/bus-stops/?bbox=' + bbox));
-            busStopLayer.clearLayers();
-            data.features.forEach(f => {
-                const [lng, lat] = f.geometry.coordinates;
-                const p = f.properties;
-                // MAP DISPLAY: each bus stop in view as a blue dot; clicking shows its name, code, routes and next buses
-                const marker = L.circleMarker([lat, lng], { radius: 6, color: '#0369a1', weight: 2, fillColor: '#38bdf8', fillOpacity: 0.9 })
-                    .addTo(busStopLayer);
-                bindBusStop(marker, f);
-            });
-        } catch (err) {
-            console.warn('Bus stops not loaded:', err.message);     // not worth interrupting the user for
-        }
-    }
-    map.on('moveend overlayadd', () => { clearTimeout(busStopTimer); busStopTimer = setTimeout(loadBusStops, 250); });
-
-    // MAP DISPLAY: a small note (bottom right) telling people why no bus stops are showing when zoomed out
-    const zoomHint = L.control({ position: 'bottomright' });
-    zoomHint.onAdd = function () {
-        const div = L.DomUtil.create('div', 'map-hint');
-        div.textContent = 'Zoom in to see bus stops';
-        return div;
-    };
-    zoomHint.addTo(map);
-    function updateZoomHint() {
-        zoomHint.getContainer().hidden = !(map.hasLayer(busStopLayer) && map.getZoom() < BUS_STOP_MIN_ZOOM);
-    }
-    map.on('zoomend overlayadd overlayremove', updateZoomHint);
-    updateZoomHint();
-
-    // ----- Adding, editing and deleting gyms (only wired up when logged in) -----
+    // only wired up for admins; the editing pin is the normal marker tinted green
     const editIcon = new L.Icon.Default({ className: 'edit-pin' });
 
-    // While a gym is being placed or edited, a map click positions its pin instead of searching
+    // while a gym is being placed or edited, a map click positions its pin instead of searching
     function handleEditingClick(latlng) {
         if (editPin) { editPin.setLatLng(latlng); updateLocationText(); return true; }
         if (addMode) { setAddMode(false); openEditor(null, latlng, {}); return true; }
         return false;
     }
 
+    // turns "click the map to add a gym" on or off
     function setAddMode(on) {
         addMode = on;
         const btn = document.getElementById('add-btn');
@@ -1064,12 +1065,14 @@
         if (on) srStatus.textContent = 'Click the map where the gym is.';
     }
 
+    // shows the pin's coordinates above the form
     function updateLocationText() {
         const ll = editPin.getLatLng();
         document.getElementById('editor-location').textContent =
             'Location: ' + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + ' (drag the green pin or click the map to move it)';
     }
 
+    // removes every error message from the form
     function clearFormErrors() {
         gymForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
         gymForm.querySelectorAll('.invalid-feedback').forEach(el => { el.textContent = ''; });
@@ -1077,13 +1080,14 @@
         document.getElementById('location-error').hidden = true;
     }
 
+    // a general error at the top of the form
     function showFormError(msg) {
         const box = document.getElementById('form-error');
         box.textContent = msg;
         box.hidden = false;
     }
 
-    // DRF returns {"field": ["message", ...]}; put each message under its field
+    // drf returns {"field": ["message", ...]}; put each message under its field
     function showApiErrors(errors) {
         let first = null;
         if (typeof errors.error === 'string' && !errors.details) { showFormError(errors.error); return; }
@@ -1105,6 +1109,7 @@
         if (first) first.focus();
     }
 
+    // opens the form for a new gym (id null) or an existing one, with a draggable pin
     function openEditor(id, latlng, props) {
         editingId = id;
         gymForm.reset();
@@ -1115,8 +1120,6 @@
         gymForm.elements.price_per_month.value = props.price_per_month ?? '';
         gymForm.elements.beginner_friendly.checked = props.beginner_friendly ?? true;
 
-        // MAP DISPLAY: the draggable pin used when adding or editing a gym; dragging it updates the
-        // latitude/longitude that will be saved to the database
         editPin = L.marker(latlng, { draggable: true, autoPan: true, icon: editIcon, keyboard: false })
             .bindTooltip(id ? 'Drag to move' : 'New gym: drag to adjust', { permanent: true, direction: 'top', offset: [0, -40] })
             .on('drag', updateLocationText)
@@ -1129,6 +1132,7 @@
         gymForm.elements.name.focus({ preventScroll: true });
     }
 
+    // closes the form and removes the pin
     function closeEditor() {
         if (editPin) map.removeLayer(editPin);
         editPin = null;
@@ -1138,6 +1142,7 @@
         if (wasEditing) loadGyms();      // brings back the marker that was hidden while editing
     }
 
+    // edit an existing gym: its marker is swapped for the draggable pin
     function startEdit(id) {
         const f = gymFeatures.get(id);
         if (!f) return;
@@ -1149,11 +1154,12 @@
         openEditor(id, L.latLng(lat, lng), f.properties);
     }
 
+    // any logged-in page has a csrf token (the navbar's log out form), so rating works without the editor
     function csrfToken() {
-        return gymForm.elements.csrfmiddlewaretoken.value;
+        return document.querySelector('[name=csrfmiddlewaretoken]').value;
     }
 
-    // After any change, reload everything that depends on gyms and say what happened
+    // after any change, reload everything that depends on gyms and say what happened
     async function afterChange(title, message, focusId) {
         clearOrigin();
         await Promise.all([loadGyms(), loadDistricts()]);
@@ -1164,6 +1170,7 @@
         revealResults();
     }
 
+    // sends the form to the api as geojson: post for a new gym, patch for an edit
     async function saveGym(event) {
         event.preventDefault();
         clearFormErrors();
@@ -1174,6 +1181,7 @@
             el.name.focus();
             return;
         }
+        // the pin's position, rounded to about 10 cm
         const ll = editPin.getLatLng();
         const body = {
             type: 'Feature',
@@ -1195,6 +1203,7 @@
                 credentials: 'same-origin',
                 body: JSON.stringify(body),
             });
+            // 400 means the api found problems with the values: show them by their fields
             if (res.status === 400) {
                 const body = await res.json().catch(() => ({}));
                 showApiErrors(body.details || body);
@@ -1214,6 +1223,7 @@
         }
     }
 
+    // deletes a gym after asking to make sure
     async function deleteGym(id) {
         const f = gymFeatures.get(id);
         if (!f || !window.confirm('Delete "' + f.properties.name + '"? This can\'t be undone.')) return;
@@ -1230,12 +1240,7 @@
         }
     }
 
-    map.on('popupopen', e => {
-        e.popup.getElement().querySelectorAll('[data-gym-action="directions"]').forEach(btn => {
-            btn.addEventListener('click', () => { map.closePopup(); showDirections(Number(btn.dataset.id)); });
-        });
-    });
-
+    // the editor's buttons, only for admins
     if (CAN_MANAGE) {
         document.getElementById('add-btn').addEventListener('click', () => {
             if (editPin) closeEditor();
@@ -1244,9 +1249,9 @@
         document.getElementById('cancel-btn').addEventListener('click', closeEditor);
         gymForm.addEventListener('submit', saveGym);
 
-        // Edit / Delete buttons live inside popups, which Leaflet creates on demand
+        // edit / delete buttons live inside popups, which leaflet creates on demand
         map.on('popupopen', e => {
-            e.popup.getElement().querySelectorAll('[data-gym-action="edit"], [data-gym-action="delete"]').forEach(btn => {
+            e.popup.getElement().querySelectorAll('[data-gym-action]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const id = Number(btn.dataset.id);
                     map.closePopup();
@@ -1257,15 +1262,109 @@
         });
     }
 
-    // Events
+    // ------------------------------------------------------------
+    // ratings
+    // ------------------------------------------------------------
+
+    // set (stars 1 to 5) or remove (stars null) your rating, then redraw the popup with the new average
+    async function rateGym(id, stars) {
+        const options = { method: stars ? 'POST' : 'DELETE', credentials: 'same-origin',
+                          headers: { 'X-CSRFToken': csrfToken() } };
+        if (stars) {
+            options.headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify({ stars: stars });
+        }
+        try {
+            const data = await readJson(await fetch('/api/gyms/' + id + '/rate/', options));
+            // keep the gym's saved details up to date, then reopen the popup to redraw it
+            const f = gymFeatures.get(id);
+            if (f) {
+                f.properties.avg_rating = data.properties.avg_rating;
+                f.properties.rating_count = data.properties.rating_count;
+                f.properties.my_rating = data.properties.my_rating;
+            }
+            const m = markers.get(id);
+            if (m) { m.closePopup(); m.openPopup(); }
+            srStatus.textContent = stars ? 'You rated this gym ' + stars + ' out of 5.' : 'Your rating was removed.';
+        } catch (err) {
+            setResultsTitle('Rating not saved');
+            setStatus(err.message, true);
+        }
+    }
+
+    // ------------------------------------------------------------
+    // popup buttons
+    // ------------------------------------------------------------
+
+    // the directions and rating buttons live inside every gym's popup
+    map.on('popupopen', e => {
+        const popup = e.popup.getElement();
+        const btn = popup.querySelector('[data-gym-directions]');
+        if (btn) {
+            btn.addEventListener('click', () => {
+                const id = Number(btn.dataset.gymDirections);
+                map.closePopup();
+                withOrigin(() => showRoute(id));
+            });
+        }
+        const starButtons = popup.querySelectorAll('[data-rate]');
+        for (let i = 0; i < starButtons.length; i++) {
+            starButtons[i].addEventListener('click', () => {
+                rateGym(Number(starButtons[i].dataset.id), Number(starButtons[i].dataset.rate));
+            });
+        }
+        const removeButton = popup.querySelector('[data-unrate]');
+        if (removeButton) {
+            removeButton.addEventListener('click', () => rateGym(Number(removeButton.dataset.unrate), null));
+        }
+    });
+
+    // switching travel mode redraws the route that's showing
+    const modeButtons = routePanel.querySelectorAll('[data-route-mode]');
+    for (let i = 0; i < modeButtons.length; i++) {
+        modeButtons[i].addEventListener('click', () => {
+            routeMode = modeButtons[i].dataset.routeMode;
+            if (routeTarget !== null) showRoute(routeTarget);
+        });
+    }
+
+    // ------------------------------------------------------------
+    // events
+    // ------------------------------------------------------------
+
+    // clicking the map places a gym pin while editing, otherwise finds gyms near that point
     map.on('click', e => {
         if (handleEditingClick(e.latlng)) return;
         findNearby(e.latlng.lat, e.latlng.lng);
     });
 
+    // the slider label follows the slider, and letting go searches again
+    // the distance / travel time switch shows the right fields, and searches again if a point is chosen
+    const travelModeSelect = document.getElementById('travel-mode');
+    const travelMinutesSelect = document.getElementById('travel-minutes');
+    const searchByButtons = document.querySelectorAll('[data-search-by]');
+    for (let i = 0; i < searchByButtons.length; i++) {
+        searchByButtons[i].addEventListener('click', () => {
+            searchBy = searchByButtons[i].dataset.searchBy;
+            for (let j = 0; j < searchByButtons.length; j++) {
+                const on = searchByButtons[j].dataset.searchBy === searchBy;
+                searchByButtons[j].className = 'btn ' + (on ? 'btn-primary' : 'btn-outline-secondary');
+                searchByButtons[j].setAttribute('aria-pressed', String(on));
+            }
+            document.getElementById('distance-fields').hidden = searchBy !== 'distance';
+            document.getElementById('time-fields').hidden = searchBy !== 'time';
+            if (origin) findNearby(origin.lat, origin.lng);
+        });
+    }
+
+    // changing how you travel or the time limit searches again
+    travelModeSelect.addEventListener('change', () => { if (origin) findNearby(origin.lat, origin.lng); });
+    travelMinutesSelect.addEventListener('change', () => { if (origin) findNearby(origin.lat, origin.lng); });
+
     radiusInput.addEventListener('input', () => { radiusLabel.textContent = radiusInput.value; });
     radiusInput.addEventListener('change', () => { if (origin) findNearby(origin.lat, origin.lng); });
 
+    // typing a name waits 300 ms after the last key before searching, so it doesn't search on every letter
     let timer;
     nameInput.addEventListener('input', () => {
         clearTimeout(timer);
@@ -1276,13 +1375,15 @@
         }, 300);
     });
 
-    // Searches started from the side controls scroll the results into view on phones;
+    // searches started from the side controls scroll the results into view on phones;
     // searches started by clicking the map don't, so the map stays on screen
     districtSelect.addEventListener('change', () => selectDistrict(districtSelect.value).then(revealResults));
 
+    // the transit line search button and distance dropdown
     document.getElementById('line-btn').addEventListener('click', () => findNearLine(lineSelect.value).then(revealResults));
     lineDistance.addEventListener('change', () => { if (activeLine !== null) findNearLine(activeLine).then(revealResults); });
 
+    // "use my location" asks the browser where the device is, then searches there
     document.getElementById('locate-btn').addEventListener('click', () => {
         if (!navigator.geolocation) { setStatus('Geolocation is not supported by this browser.', true); return; }
         setResultsTitle('Gyms near your location');
@@ -1295,6 +1396,7 @@
         );
     });
 
+    // reset and clear both put the page back to how it started
     function resetAll() {
         selectDistrict('');
         map.setView(DUBLIN, 11);
@@ -1302,6 +1404,11 @@
     document.getElementById('reset-btn').addEventListener('click', resetAll);
     document.getElementById('clear-btn').addEventListener('click', resetAll);
 
+    // ------------------------------------------------------------
+    // start
+    // ------------------------------------------------------------
+
+    // load everything when the page opens
     loadGyms();
     loadTransit();
     loadDistricts();
